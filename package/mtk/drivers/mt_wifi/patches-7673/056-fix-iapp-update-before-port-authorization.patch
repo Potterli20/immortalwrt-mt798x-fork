@@ -10,11 +10,9 @@ when the port first becomes authorized. Skip pairwise rekeys.
 
 Signed-off-by: chasey-dev <ellenyoung0912@gmail.com>
 ---
-diff --git a/mt_wifi/embedded/ap/ap.c b/mt_wifi/embedded/ap/ap.c
-index 773ad60..20f7632 100644
 --- a/mt_wifi/embedded/ap/ap.c
 +++ b/mt_wifi/embedded/ap/ap.c
-@@ -37,10 +37,6 @@ extern VOID vow_avg_pkt_len_reset(struct _RTMP_ADAPTER *ad);
+@@ -37,10 +37,6 @@ extern VOID vow_avg_pkt_len_reset(struct
  extern VOID vow_avg_pkt_len_calculate(struct _MAC_TABLE_ENTRY *entry);
  #endif
  
@@ -25,11 +23,20 @@ index 773ad60..20f7632 100644
  static VOID dynamic_ampdu_efficiency_adjust_all(struct _RTMP_ADAPTER *ad);
  static VOID dynamic_sw_rps_control(struct _RTMP_ADAPTER *ad);
  
-diff --git a/mt_wifi/embedded/include/ap.h b/mt_wifi/embedded/include/ap.h
-index d91931a..b327a90 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+@@ -3278,7 +3278,7 @@ assoc_post:
+ #ifdef IAPP_SUPPORT
+ 		/*PFRAME_802_11 Fr = (PFRAME_802_11)Elem->Msg; */
+ 		/*		POS_COOKIE pObj = (POS_COOKIE) pAd->OS_Cookie; */
+-		{
++		if (tr_entry->PortSecured == WPA_802_1X_PORT_SECURED) {
+ 			/* send association ok message to IAPPD */
+ 			IAPP_L2_Update_Frame_Send(pAd, pEntry->Addr, pEntry->wdev->wdev_idx);
+ 			MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_INFO,
 --- a/mt_wifi/embedded/include/ap.h
 +++ b/mt_wifi/embedded/include/ap.h
-@@ -438,6 +438,10 @@ BOOLEAN DOT1X_EapTriggerAction(RTMP_ADAPTER *pAd, MAC_TABLE_ENTRY *pEntry);
+@@ -439,6 +439,10 @@ BOOLEAN DOT1X_EapTriggerAction(RTMP_ADAP
  
  VOID AP_E2PROM_IOCTL_PostCtrl(RTMP_IOCTL_INPUT_STRUCT *wrq, RTMP_STRING *msg);
  
@@ -40,11 +47,9 @@ index d91931a..b327a90 100644
  VOID IAPP_L2_UpdatePostCtrl(RTMP_ADAPTER *pAd, UINT8 *mac, INT wdev_idx);
  
  INT rtmp_ap_init(RTMP_ADAPTER *pAd);
-diff --git a/mt_wifi/embedded/security/cmm_wpa.c b/mt_wifi/embedded/security/cmm_wpa.c
-index 8f9d727..3e8907e 100644
 --- a/mt_wifi/embedded/security/cmm_wpa.c
 +++ b/mt_wifi/embedded/security/cmm_wpa.c
-@@ -6800,7 +6800,13 @@ VOID PeerPairMsg4Action(
+@@ -6830,7 +6830,13 @@ VOID PeerPairMsg4Action(
  #endif /* DOT1X_SUPPORT && RADIUS_ACCOUNTING_SUPPORT */
  	WifiSysUpdatePortSecur(pAd, pEntry, NULL);
  	RtmpusecDelay(5000);/*delay 5ms for wpa Update Portl*/

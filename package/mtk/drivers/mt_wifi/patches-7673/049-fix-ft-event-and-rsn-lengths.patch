@@ -1,22 +1,30 @@
 From: chasey-dev <ellenyoung0912@gmail.com>
-Subject: [PATCH] mtk: mt_wifi: bound FT events and RSN element copies
+Subject: [PATCH] mtk: mt_wifi: check FT event bounds and RSN element lengths
 
 FT_KDP_EventInform() stores the event header and payload in the
-same buffer. Check that both fit and allow for the alignment
-reserve when allocating the Ethernet packet.
+same buffer. Check that both fit and allow two extra bytes for
+alignment in the Ethernet packet.
+
+The socket path uses the BSSID as the Ethernet destination. Check
+the index against the configured BSS count before looking up the
+address. The index check was inspired by a patch from hanwckf.
 
 The FT and association parsers copy the entire RSN element. Include
 the two-byte element header when checking the destination size.
 
+Link: https://github.com/hanwckf/immortalwrt-mt798x/commit/07a9d298f2bba66b1e274bf4b8b1949d920ad8d1
 Signed-off-by: chasey-dev <ellenyoung0912@gmail.com>
 ---
-diff --git a/mt_wifi/embedded/ap/ap_ftkd.c b/mt_wifi/embedded/ap/ap_ftkd.c
-index 018bb34..4e67003 100644
 --- a/mt_wifi/embedded/ap/ap_ftkd.c
 +++ b/mt_wifi/embedded/ap/ap_ftkd.c
-@@ -331,6 +331,9 @@ VOID TYPE_FUNC FT_KDP_EventInform(
+@@ -309,8 +309,13 @@ VOID TYPE_FUNC FT_KDP_EventInform(
+ 		MTWF_DBG(pAd, DBG_CAT_PROTO, CATPROTO_FT, DBG_LVL_INFO, "ap_ftkd> Queued Events are too much!\n");
+ 		return;
  	}
- 
+-
++#else
++	if (ApIdx >= pAd->ApCfg.BssidNum)
++		return;
  #endif /* FT_KDP_FUNC_SOCK_COMM */
 +	if (sizeof(EvtHdr) + EventLen > sizeof(pFtKdp->Content))
 +		return;
@@ -24,7 +32,7 @@ index 018bb34..4e67003 100644
  	/* make up event content */
  	NdisZeroMemory(&EvtHdr, sizeof(FT_KDP_EVT_HEADER));
  	FT_MEM_ALLOC(pAd, &pFtKdp, sizeof(FT_KDP_SIGNAL));
-@@ -533,7 +536,7 @@ VOID TYPE_FUNC FT_KDP_EventInform(
+@@ -513,7 +518,7 @@ VOID TYPE_FUNC FT_KDP_EventInform(
  		END_OBJ *pEndEth;
  #endif /* FT_OS_VXWORKS */
  		/* allocate a rx packet */
@@ -33,8 +41,6 @@ index 018bb34..4e67003 100644
  
  		if (pPktComm != NULL) {
  			/* make up 802.3 header */
-diff --git a/mt_wifi/embedded/common/ft.c b/mt_wifi/embedded/common/ft.c
-index 9242a73..09dc5ef 100644
 --- a/mt_wifi/embedded/common/ft.c
 +++ b/mt_wifi/embedded/common/ft.c
 @@ -289,7 +289,8 @@ BOOLEAN FT_ReqActionParse(
@@ -47,11 +53,9 @@ index 9242a73..09dc5ef 100644
  
  				if (NdisEqualMemory(eid_ptr->Octet, WPA1_OUI, sizeof(WPA1_OUI))
  						|| NdisEqualMemory(&eid_ptr->Octet[2], WPA2_OUI, sizeof(WPA2_OUI))) {
-diff --git a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
-index 1493555..30919dc 100644
 --- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
 +++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
-@@ -1325,6 +1325,9 @@ BOOLEAN PeerAssocReqCmmSanity
+@@ -1321,6 +1321,9 @@ BOOLEAN PeerAssocReqCmmSanity
  #endif
  			}
  
@@ -61,8 +65,6 @@ index 1493555..30919dc 100644
  			/* Copy whole RSNIE context */
  			NdisMoveMemory(&ie_lists->RSN_IE[0], eid_ptr, eid_ptr->Len + 2);
  			ie_lists->RSNIE_Len = eid_ptr->Len + 2;
-diff --git a/mt_wifi/embedded/fsm/ap_mgmt_auth.c b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
-index 3bc827a..3acb51d 100644
 --- a/mt_wifi/embedded/fsm/ap_mgmt_auth.c
 +++ b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
 @@ -132,7 +132,8 @@ static BOOLEAN ap_peer_auth_sanity(

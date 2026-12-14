@@ -10,11 +10,9 @@ delivery to the local bridge.
 
 Signed-off-by: chasey-dev <ellenyoung0912@gmail.com>
 ---
-diff --git a/mt_wifi/embedded/ap/ap_data.c b/mt_wifi/embedded/ap/ap_data.c
-index 2e3ae78..4fa4bc3 100644
 --- a/mt_wifi/embedded/ap/ap_data.c
 +++ b/mt_wifi/embedded/ap/ap_data.c
-@@ -4047,8 +4047,8 @@ INT ap_rx_pkt_foward(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, PNDIS_PACKET pPac
+@@ -4047,8 +4047,8 @@ INT ap_rx_pkt_foward(RTMP_ADAPTER *pAd,
  			|| (pAd->P2pCfg.bSigmaEnabled == TRUE)
  #endif /* P2P_SUPPORT */
  		   ) {

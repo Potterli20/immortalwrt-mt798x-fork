@@ -11,11 +11,9 @@ the reassembly buffer.
 
 Signed-off-by: chasey-dev <ellenyoung0912@gmail.com>
 ---
-diff --git a/mt_wifi/embedded/ap/ap_data.c b/mt_wifi/embedded/ap/ap_data.c
-index 5210a08..884ca01 100644
 --- a/mt_wifi/embedded/ap/ap_data.c
 +++ b/mt_wifi/embedded/ap/ap_data.c
-@@ -4265,7 +4265,6 @@ INT ap_ieee_802_3_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxB
+@@ -4265,7 +4265,6 @@ INT ap_ieee_802_3_data_rx(RTMP_ADAPTER *
  {
  	RXINFO_STRUC *pRxInfo = pRxBlk->pRxInfo;
  	UCHAR wdev_idx = BSS0;
@@ -23,7 +21,7 @@ index 5210a08..884ca01 100644
  	FRAME_CONTROL *pFmeCtrl = (FRAME_CONTROL *)pRxBlk->FC;
  	struct wifi_dev_ops *ops = wdev->wdev_ops;
  	struct tx_rx_ctl *tr_ctl = &pAd->tr_ctl;
-@@ -4445,8 +4444,8 @@ INT ap_ieee_802_3_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxB
+@@ -4445,8 +4444,8 @@ INT ap_ieee_802_3_data_rx(RTMP_ADAPTER *
  	}
  
  	if ((pRxBlk->FN == 0) && (pFmeCtrl->MoreFrag != 0)) {
@@ -33,7 +31,7 @@ index 5210a08..884ca01 100644
  	}
  
  	if (pRxInfo->U2M)
-@@ -4524,7 +4523,7 @@ INT ap_ieee_802_11_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRx
+@@ -4524,7 +4523,7 @@ INT ap_ieee_802_11_data_rx(RTMP_ADAPTER
  {
  	RXINFO_STRUC *pRxInfo = pRxBlk->pRxInfo;
  	FRAME_CONTROL *pFmeCtrl = (FRAME_CONTROL *)pRxBlk->FC;
@@ -42,7 +40,7 @@ index 5210a08..884ca01 100644
  	UCHAR wdev_idx = BSS0;
  	UCHAR UserPriority = 0;
  	INT hdr_len = LENGTH_802_11;
-@@ -4910,8 +4909,10 @@ INT ap_ieee_802_11_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRx
+@@ -4910,8 +4909,10 @@ INT ap_ieee_802_11_data_rx(RTMP_ADAPTER
  	pEntry->freqOffsetValid = TRUE;
  
  	if ((pRxBlk->FN != 0) || (pFmeCtrl->MoreFrag != 0)) {
@@ -54,7 +52,7 @@ index 5210a08..884ca01 100644
  	}
  
  	if (pRxBlk->pRxPacket) {
-@@ -4919,18 +4920,15 @@ INT ap_ieee_802_11_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRx
+@@ -4919,18 +4920,15 @@ INT ap_ieee_802_11_data_rx(RTMP_ADAPTER
  			process complete frame which encrypted by TKIP,
  			Minus MIC length and calculate the MIC value
  		*/
@@ -79,7 +77,7 @@ index 5210a08..884ca01 100644
  		}
  
  		pEntry->RxBytes += pRxBlk->MPDUtotalByteCnt;
-@@ -4981,6 +4979,9 @@ INT ap_ieee_802_11_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRx
+@@ -4981,6 +4979,9 @@ INT ap_ieee_802_11_data_rx(RTMP_ADAPTER
  
  	ops->detect_wmm_traffic(pAd, wdev, pRxBlk->UserPriority, FLAG_IS_INPUT);
  
@@ -89,11 +87,9 @@ index 5210a08..884ca01 100644
  	return TRUE;
  }
  
-diff --git a/mt_wifi/embedded/common/cmm_data.c b/mt_wifi/embedded/common/cmm_data.c
-index 525e225..bae2dca 100644
 --- a/mt_wifi/embedded/common/cmm_data.c
 +++ b/mt_wifi/embedded/common/cmm_data.c
-@@ -4137,7 +4137,7 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *pAd, RX_BLK *pRxBlk)
+@@ -4137,7 +4137,7 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *
  	PNDIS_PACKET pRetPacket = NULL;
  	UCHAR *pFragBuffer = NULL;
  	BOOLEAN bReassDone = FALSE;
@@ -102,7 +98,7 @@ index 525e225..bae2dca 100644
  	RXWI_STRUC *pRxWI = pRxBlk->pRxWI;
  	struct _RTMP_CHIP_CAP *cap = hc_get_chip_cap(pAd->hdev_ctrl);
  	UINT8 RXWISize = cap->RXWISize;
-@@ -4148,7 +4148,10 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *pAd, RX_BLK *pRxBlk)
+@@ -4148,7 +4148,10 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *
  		RXWISize = 0;
  
  #endif /* MT_MAC */
@@ -114,7 +110,7 @@ index 525e225..bae2dca 100644
  
  	MTWF_DBG(pAd, DBG_CAT_RX, DBG_SUBCAT_ALL, DBG_LVL_INFO, "de_fragment_data_pkt: SN:%d,"
  		"FN:%d,PN:%llu, sec_mode: %d, cm:%d \n",
-@@ -4160,14 +4163,17 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *pAd, RX_BLK *pRxBlk)
+@@ -4160,12 +4163,16 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *
  		/* Frag. Number is 0 : First frag or only one pkt*/
  		/* the first pkt of fragment, record it.*/
  		if (FC->MoreFrag && pAd->FragFrame.pFragPacket) {
@@ -126,15 +122,13 @@ index 525e225..bae2dca 100644
  #ifdef HDR_TRANS_RX_SUPPORT
  			if (RX_BLK_TEST_FLAG(pRxBlk, fRX_HDR_TRANS)) {
  				pAd->FragFrame.RxSize = DataSize + RXWISize;
- 				if (RXWISize > 0)
- 					NdisMoveMemory(pFragBuffer, pRxWI, RXWISize);
--				if (pAd->FragFrame.RxSize > 0)
--					NdisMoveMemory(pFragBuffer + RXWISize, pData, pAd->FragFrame.RxSize);
+ 				NdisMoveMemory(pFragBuffer, pRxWI, RXWISize);
+-				NdisMoveMemory(pFragBuffer + RXWISize, pData, pAd->FragFrame.RxSize);
 +				NdisMoveMemory(pFragBuffer + RXWISize, pData, DataSize);
  				pAd->FragFrame.Header_802_3 = TRUE;
  			} else
  #endif /* HDR_TRANS_RX_SUPPORT */
-@@ -4221,7 +4227,10 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *pAd, RX_BLK *pRxBlk)
+@@ -4217,7 +4224,10 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *
  			}
  #endif
  		/*Middle & End of fragment*/
@@ -146,7 +140,7 @@ index 525e225..bae2dca 100644
  			(pRxBlk->FN != (pAd->FragFrame.LastFrag + 1)) ||
  			((pAd->FragFrame.sec_on) && (pAd->FragFrame.sec_mode == pRxBlk->sec_mode) &&
  			((pRxBlk->CCMP_PN != (pAd->FragFrame.LastPN + 1))
-@@ -4259,7 +4268,8 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *pAd, RX_BLK *pRxBlk)
+@@ -4255,7 +4265,8 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *
  
  		/* Broadcom AP(BCM94704AGR) will send out LLC in fragment's packet, LLC only can accpet at first fragment.*/
  		/* In this case, we will drop it.*/
@@ -156,7 +150,7 @@ index 525e225..bae2dca 100644
  			MTWF_DBG(pAd, DBG_CAT_RX, DBG_SUBCAT_ALL, DBG_LVL_ERROR, "Find another LLC at Middle or End fragment(SN=%d, Frag=%d)\n", pRxBlk->SN, pRxBlk->FN);
  			goto done;
  		}
-@@ -4277,12 +4287,7 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *pAd, RX_BLK *pRxBlk)
+@@ -4273,12 +4284,7 @@ VOID de_fragment_data_pkt(RTMP_ADAPTER *
  	}
  
  done:
@@ -170,7 +164,7 @@ index 525e225..bae2dca 100644
  	if (bReassDone) {
  		PNDIS_PACKET pNewFragPacket;
  		/* allocate a new packet buffer for fragment*/
-@@ -4324,9 +4329,15 @@ done:
+@@ -4320,9 +4326,15 @@ done:
  
  #endif /* HDR_TRANS_RX_SUPPORT */
  			pAd->FragFrame.pFragPacket = pNewFragPacket;
@@ -187,11 +181,9 @@ index 525e225..bae2dca 100644
  }
  
  
-diff --git a/mt_wifi/embedded/sta/sta_data.c b/mt_wifi/embedded/sta/sta_data.c
-index 90d427f..d129a81 100644
 --- a/mt_wifi/embedded/sta/sta_data.c
 +++ b/mt_wifi/embedded/sta/sta_data.c
-@@ -453,7 +453,6 @@ INT sta_ieee_802_3_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRx
+@@ -453,7 +453,6 @@ INT sta_ieee_802_3_data_rx(RTMP_ADAPTER
  {
  	RXINFO_STRUC *pRxInfo = pRxBlk->pRxInfo;
  	UCHAR wdev_idx = BSS0;
@@ -199,7 +191,7 @@ index 90d427f..d129a81 100644
  	FRAME_CONTROL *pFmeCtrl = (FRAME_CONTROL *)pRxBlk->FC;
  	struct wifi_dev_ops *ops = wdev->wdev_ops;
  	struct tx_rx_ctl *tr_ctl = &pAd->tr_ctl;
-@@ -510,8 +509,8 @@ INT sta_ieee_802_3_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRx
+@@ -510,8 +509,8 @@ INT sta_ieee_802_3_data_rx(RTMP_ADAPTER
  	}
  
  	if ((pRxBlk->FN == 0) && (pFmeCtrl->MoreFrag != 0)) {
@@ -209,7 +201,7 @@ index 90d427f..d129a81 100644
  	}
  
  	if (pRxInfo->U2M)
-@@ -532,7 +531,7 @@ INT sta_ieee_802_11_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pR
+@@ -532,7 +531,7 @@ INT sta_ieee_802_11_data_rx(RTMP_ADAPTER
  {
  	RXINFO_STRUC *pRxInfo = pRxBlk->pRxInfo;
  	FRAME_CONTROL *pFmeCtrl = (FRAME_CONTROL *)pRxBlk->FC;
@@ -218,7 +210,7 @@ index 90d427f..d129a81 100644
  	UCHAR wdev_idx = BSS0;
  	UCHAR UserPriority = 0;
  	INT hdr_len = LENGTH_802_11;
-@@ -853,8 +852,10 @@ INT sta_ieee_802_11_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pR
+@@ -853,8 +852,10 @@ INT sta_ieee_802_11_data_rx(RTMP_ADAPTER
  	pEntry->freqOffsetValid = TRUE;
  
  	if ((pRxBlk->FN != 0) || (pFmeCtrl->MoreFrag != 0)) {
@@ -230,7 +222,7 @@ index 90d427f..d129a81 100644
  	}
  
  	if (pRxBlk->pRxPacket) {
-@@ -862,11 +863,15 @@ INT sta_ieee_802_11_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pR
+@@ -862,11 +863,15 @@ INT sta_ieee_802_11_data_rx(RTMP_ADAPTER
  		 *	process complete frame which encrypted by TKIP,
  		 *	Minus MIC length and calculate the MIC value
  		 */
@@ -248,7 +240,7 @@ index 90d427f..d129a81 100644
  		}
  #ifdef TR181_SUPPORT
  		pAd->WlanCounters[bandIdx].RxTotByteCount.QuadPart += pRxBlk->MPDUtotalByteCnt;
-@@ -885,6 +890,9 @@ INT sta_ieee_802_11_data_rx(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pR
+@@ -885,6 +890,9 @@ INT sta_ieee_802_11_data_rx(RTMP_ADAPTER
  			rx_data_frm_announce(pAd, pEntry, pRxBlk, wdev);
  	}
  

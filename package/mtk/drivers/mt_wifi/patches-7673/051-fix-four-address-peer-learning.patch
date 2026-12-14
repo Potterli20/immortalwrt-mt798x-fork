@@ -12,11 +12,9 @@ for peers already known as non-WDS stations.
 
 Signed-off-by: chasey-dev <ellenyoung0912@gmail.com>
 ---
-diff --git a/mt_wifi/embedded/ap/ap_data.c b/mt_wifi/embedded/ap/ap_data.c
-index 884ca01..2e3ae78 100644
 --- a/mt_wifi/embedded/ap/ap_data.c
 +++ b/mt_wifi/embedded/ap/ap_data.c
-@@ -3674,6 +3674,11 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxBlk)
+@@ -3674,6 +3674,11 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd,
  #if defined(WDS_SUPPORT) || defined(CLIENT_WDS) || defined(A4_CONN)
  
  	if ((pFmeCtrl->FrDs == 1) && (pFmeCtrl->ToDs == 1)) {
@@ -28,7 +26,7 @@ index 884ca01..2e3ae78 100644
  #ifdef CLIENT_WDS
  
  		if (pEntry && (!pAd->CommonCfg.bClientWdsDisabled)) {
-@@ -3691,19 +3696,32 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxBlk)
+@@ -3691,19 +3696,32 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd,
  #endif /* CLIENT_WDS */
  
  #ifdef A4_CONN
@@ -65,7 +63,7 @@ index 884ca01..2e3ae78 100644
  #ifdef MWDS
  			pEntry->MWDSInfo.Addr4PktNum++;
  #endif
-@@ -3721,67 +3739,25 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxBlk)
+@@ -3721,56 +3739,14 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd,
  				((PUCHAR)pRxBlk->pData)[16],((PUCHAR)pRxBlk->pData)[17]));
  			}*/
  
@@ -126,23 +124,15 @@ index 884ca01..2e3ae78 100644
  #if defined(CONFIG_BS_SUPPORT) || defined(CONFIG_MAP_SUPPORT)
  				if (!IS_MAP_ENABLE(pAd)
  #if defined(CONFIG_MAP_SUPPORT)
- 				|| ((pEntry->DevPeerRole & BIT(MAP_ROLE_BACKHAUL_STA)) == 0)
--#endif
-+#endif /* CONFIG_MAP_SUPPORT */
- 				)
--#endif
-+#endif /* CONFIG_BS_SUPPORT || CONFIG_MAP_SUPPORT */
+@@ -3781,7 +3757,7 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd,
  #ifdef MWDS
  				if (!pEntry->bSupportMWDS)
--#endif
+ #endif
 -				pEntry = NULL;
-+#endif /* MWDS */
 +					return FALSE;
  			}
  		}
  #endif /* A4_CONN */
-diff --git a/mt_wifi/embedded/ap/ap_wds.c b/mt_wifi/embedded/ap/ap_wds.c
-index 02ca44d..c27f833 100644
 --- a/mt_wifi/embedded/ap/ap_wds.c
 +++ b/mt_wifi/embedded/ap/ap_wds.c
 @@ -650,6 +650,10 @@ MAC_TABLE_ENTRY *FindWdsEntry(
