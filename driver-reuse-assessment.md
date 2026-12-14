@@ -1,9 +1,10 @@
 # openwrt-25.12-6.12 私有驱动代码资源梳理、评估与复用方案
 
-> 生成日期：2026-11-13　基线分支：`openwrt-25.12-6.12`（HEAD `22ab70e78e`）
-> 内核 `6.12.112`、U-Boot `2025.10`、配置栈 `mtwifi-cfg-ucode + iwinfo-ucode`
-> 评估范围：`/home/potter-lgy/immortalwrt-mt798x-6.6-padavanonly`、`/home/potter-lgy/wt-medyma`（`dev/medyma-npu` @ `e285fae271`）、本机 7 棵同源树、项目记忆与 git 历史
-> 方法：全树只读盘点 + 构建产物/日志复核 + git 历史与官方规则核对。初稿为只读评估；后续按「8 步流程」落地 M1/M2/M3 与阶段 2 编译验证（见第 4/6 节），相关代码改动以 git 提交为准，本报告同步记录证据。
+> 初稿日期：2026-11-13　初稿基线：`openwrt-25.12-6.12` @ `22ab70e78e`，内核 `6.12.112`
+> **当前更新（2026-12-14）：分支 HEAD `757f0aa4d387258a77a5a5d0270e0be8bdd2a46a`，内核 `6.12.121`**
+> 当前配置栈仍为 `mtwifi-cfg-ucode + iwinfo-ucode`；`mt_wifi` 已对齐 chasey `25.12` 的 7.6.7.3 拆分安全补丁集（67 个 `patches-7673` 补丁）。
+> 评估范围：`/home/potter-lgy/immortalwrt-mt798x-6.6-padavanonly`、`/home/potter-lgy/wt-medyma`（`dev/medyma-npu` @ `e285fae271`）、`chasey-dev/immortalwrt-mt798x-rebase@25.12`、本机同源树、项目记忆与 git 历史
+> 方法：全树只读盘点 + 构建产物/日志复核 + git 历史与官方规则核对。初稿为只读评估；后续 M1/M2/M3、ImmortalWrt `718b889321` 合并及 chasey 分阶段移植以 git 提交为准，本报告同步记录证据。历史证据保留原始日期，不冒充当前构建状态。
 
 ---
 
@@ -12,7 +13,7 @@
 **不存在可以从 MedyMa 6.6 分支直接搬到 `openwrt-25.12-6.12` 的私有驱动代码。** 三条硬证据：
 
 1. `git merge-base openwrt-25.12-6.12 dev/medyma-npu` 返回 **rc=1，无共同祖先**；两树 root 分别为 `1bcf20d189` 与 `de7e78bcf0`，默认 diff 为 **14,419 个文件**（`--no-renames` 15,380 / `renameLimit=100000` 13,249）。
-2. 目标分支是 `6.12.112 + 上游 mt_wifi 7.6.7.3`；来源分支是 `6.6.159 + 私有 mt_hwifi/mtk_npu/mtk_hnat`。内核模块按 `LINUX_VERSION`+`LINUX_VERMAGIC` 绑定（[include/kernel.mk:220](file:///home/potter-lgy/immortalwrt-mt798x-6.6-padavanonly/include/kernel.mk#L220)），6.6 的 `.ko` 无法在 6.12 加载。
+2. 目标分支当前是 `6.12.121 + mt_wifi 7.6.7.3 + chasey 拆分安全补丁集`（初稿时为 `6.12.112 + 上游 mt_wifi 7.6.7.3`）；来源分支是 `6.6.159 + 私有 mt_hwifi/mtk_npu/mtk_hnat`。内核模块按 `LINUX_VERSION`+`LINUX_VERMAGIC` 绑定（[include/kernel.mk:220](file:///home/potter-lgy/immortalwrt-mt798x-6.6-padavanonly/include/kernel.mk#L220)），6.6 的 `.ko` 无法在 6.12 加载。
 3. 本轮在 MedyMa 树上修的 4 个文件（`mtk_npu/Config.in`、`mt_wifi_cmn/patches/00{1,2}`、`scripts/tests/mtk-npu-sync-selftest.py`）在 25.12 上**全部不存在**；`MTK_NPU_*`、`hnat_tunnel_register`、`mt_wifi_cmn` 等符号在 25.12 的 git 跟踪树里命中 **0**。
 
 但「无直接复用」≠「无候选资源」。25.12 工作树里存在 MediaTek 官方 feed 的 `pce / mtk_npu / crypto-eip` 三包副本（非 git 跟踪、13 份种子均未选），其中 `crypto-eip` 已在 6.12.112 上完成过一次编译——但其顶层包是无 `FILES` 的 KCONFIG 容器，且 `DEFAULT:=y` 会在所有 mediatek 目标上静默选中它（后续已修）。因此本报告按用户要求第 4 条，落在「分类 B」：**给出符合 25.12 规范的私有驱动引入标准与标准化开发指导**，同时对唯一有构建实证的 `crypto-eip` 给出条件化集成流程。
@@ -25,7 +26,9 @@
 
 ### 1.1 四块核心闭源驱动（git 跟踪、有 6.12 产物、入选种子）
 
-| 包 | PKG_VERSION | 源码/哈希 | 6.12.112 产物 | 种子选中 |
+> 下表是 2026-11-13 初稿的 `6.12.112` 产物快照，保留作历史证据；当前内核已升到 `6.12.121`，最终产物名/vermagic 应以最新成功全量构建为准。当前分支尚未有一次在 `6.12.121 + 阶段 3a/3b` 状态下的成功 `make -j6 world`，不得把下表误读为当前构建已通过。
+
+| 包 | PKG_VERSION | 源码/哈希 | 6.12.112 产物（初稿） | 种子选中 |
 |---|---|---|---|---|
 | `kmod-mt_wifi` | 7.6.7.3 | `mt79xx_20250408-705eb4.tar.xz`（`b029d7b4…`） | `kmod-mt_wifi-6.12.112.7.6.7.3-r1.apk`（3,571,039 B） | 11/13 |
 | `kmod-warp` | 20250408 | `warp_20250408-5f71ec.tar.xz`（`0954055e…`） | `kmod-warp-6.12.112.20250408-r1.apk`（149,435 B） | 8/13 |
@@ -39,13 +42,15 @@
 
 ### 1.2 支撑资产
 
-- 内核补丁 **549** 个（`target/linux/mediatek/patches-6.12/`），分组 `999-dts` 109 / `999-eth` 58 / `999-ppe` 45 / `999-hnat` 11 / `999-wed` 21 等；本仓库自有迁移补丁仅 2 个（`999-eth-57…`、`9999-12…`）。`files-6.12/` 45 文件（11 个 mtk_hnat、7 个 dts/dtso、14 个 xHCI…）。
+> 当前（2026-12-14）计数：内核补丁 **556** 个（`target/linux/mediatek/patches-6.12/`），分组 `999-dts` 111 / `999-eth` 57 / `999-ppe` 45 / `999-hnat` 11 / `999-wed` 20 / `999-zzz` 30；`mt_wifi` `patches-7673` **67** 个；13 份种子、`filogic.mk` **256** 个 `define Device/`、341 个 dts/dtsi、U-Boot 补丁 507~510 共 4 个。下列 2026-11-13 的更细分类保留作历史快照。
+
+- 初稿时内核补丁 **549** 个（`target/linux/mediatek/patches-6.12/`），分组 `999-dts` 109 / `999-eth` 58 / `999-ppe` 45 / `999-hnat` 11 / `999-wed` 21 等；本仓库自有迁移补丁仅 2 个（`999-eth-57…`、`9999-12…`）。`files-6.12/` 45 文件（11 个 mtk_hnat、7 个 dts/dtso、14 个 xHCI…）。
 - `package/mtk/` git 跟踪 **1,677** 文件，27 个顶层包；另有 `brutal/tcp-brutal.ko`、`Airpi-gpio-fan.ko`、`5g-modem`（7 个 ko）、`mtwifi-wapp`（5 个预编译 ELF + 隔离的 `libssl.so.1.1`）。
-- 13 份种子、[filogic.mk](file:///home/potter-lgy/immortalwrt-mt798x-6.6-padavanonly/target/linux/mediatek/image/filogic.mk) 254 个 `define Device/`、69 个 dts、U-Boot 补丁 507~510。
+- 初稿时 13 份种子、[filogic.mk](file:///home/potter-lgy/immortalwrt-mt798x-6.6-padavanonly/target/linux/mediatek/image/filogic.mk) 254 个 `define Device/`、69 个 dts、U-Boot 补丁 507~510；当前计数见本节开头。
 
 ### 1.3 分类 A 的复用结论
 
-这四块**不是待引入资源，而是本分支的既有基线**，无需任何集成动作。任何新私有驱动都必须以它们为兼容基准（同一工具链、同一 `mtwifi-cfg-ucode` 栈、同一 `KernelPackage` 元数据），且不得破坏已验证的 `BUILD_EXIT=0`。
+这四块**不是待引入资源，而是本分支的既有基线**，无需任何集成动作。任何新私有驱动都必须以它们为兼容基准（同一工具链、同一 `mtwifi-cfg-ucode` 栈、同一 `KernelPackage` 元数据），且不得破坏初始 `BUILD_EXIT=0` 基线。2026-12-14 当前状态已升到 6.12.121 并叠加 chasey 分阶段移植，尚无新的成功全量构建证据，因此此处只保留历史基线结论，不宣称当前全量构建已通过。
 
 ---
 
@@ -133,15 +138,15 @@ feed 版 `mtk_npu/Config.in:68` 只有 `config MTK_NPU_HNAT`（无 `default y if
 
 ### 3.4 本机同源树（佐证内核版本矩阵，均不可二进制复用）
 
-| 树 | 内核 |
-|---|---|
-| 本仓库 / `mt798x-6.16` | 6.12.112 |
-| `immortalwrt` master | 6.12.108（另有 6.18） |
-| `openwrt-ipq` | 6.12.107 |
-| `wt-2410`（24.10 对照） | 6.6.162 |
-| `immwrt-upstream-merge` | 6.6.161 |
-| `wt-medyma`（MedyMa） | 6.6.159 |
-| `tcp-brutal-work` SDK | 6.6.144 |
+| 树 | 内核（初稿） | 备注 |
+|---|---|---|
+| 本仓库 / `mt798x-6.16` | 6.12.112 | 当前本仓库已升至 **6.12.121** |
+| `immortalwrt` master | 6.12.108（另有 6.18） | 仅作版本矩阵历史证据 |
+| `openwrt-ipq` | 6.12.107 | 仅作版本矩阵历史证据 |
+| `wt-2410`（24.10 对照） | 6.6.162 | 24.10 对照 |
+| `immwrt-upstream-merge` | 6.6.161 | 6.6 对照 |
+| `wt-medyma`（MedyMa） | 6.6.159 | 私有驱动来源树 |
+| `tcp-brutal-work` SDK | 6.6.144 | SDK 对照 |
 
 ---
 
@@ -252,9 +257,19 @@ feed 版 `mtk_npu/Config.in:68` 只有 `config MTK_NPU_HNAT`（无 `default y if
 
 **阶段 2（按需，中风险，仅在确需 EIP197 时）— 已完成编译/打包/全量构建部分**：按 4.3 在隔离 `.config`（`mt7988a-rfb`）实跑，修掉 3 处 feed↔6.12 ABI 差异并幂等固化到 `apply-feed-patches.sh`，`CRYPTO_OFFLOAD_INLINE` choice 可达 → `kmod-pce` → `crypto-eip-inline.ko`（454,256 B）→ apk 含 `.ko` 与完整依赖链 → 全量 `make -j6 world BUILD_EXIT=0`、`mt7988a-rfb` 镜像与最终 manifest 依赖链齐全；单包 `EIP_EXIT=0`、宿主回归全过。隔离配置**不进 13 份种子**，跑完恢复 `.config`。**仍未完成第 7 步的实机 IPsec 吞吐/长稳，且 NETSYS_V2 下 cdrt setter 为 no-op，不得宣称成熟或性能可用**。
 
-**阶段 3（研究，高风险，不承诺落地）**：若将来需要 `mtk_npu/hnat` 类能力，以 C5 的 21 个补丁为线索，按 6.12 锚点逐条重导出，每条都做「单包编译 + 宿主自检 + 实机」三重验证；禁止整包搬运。
+**阶段 3（2026-12-14 更新：chasey 25.12 分阶段移植）**：以 `chasey-dev/immortalwrt-mt798x-rebase@25.12` HEAD `419ca3e139` 为 MTK 侧参考，已按模块落地：
 
-**阶段 4（能力建设）**：补实机验收能力（长稳 uptime、吞吐/CPU、模块加载卸载、热插拔异常恢复），把当前「构建验证」升级为「运行验证」，之后才谈得上按第 1 条维度筛选「成熟驱动模块」。
+| 阶段 | 结果 | 关键 commit | 验证边界 |
+|---|---|---|---|
+| 3.0 ImmortalWrt base | 合入 `718b889321` | `7377ae9621` | 双父 merge；README cutoff 已同步 |
+| 3.1 mtwifi-cfg-ucode | 5 个安全/quick-settings 提交 | `d830b95c30` 等 | 包内编译成功，产物 `mtwifi-cfg-ucode-3-r2.apk` |
+| 3.2 mt_wifi 7.6.7.3 patch set | 对齐 chasey 65 个补丁 + 2 个本地独有补丁 | `67acb58374` | 67/67 隔离全序 dry-run，0 reject/0 fuzz；未 clean compile |
+| 3.3 低风险 MTK bugfix | smp/RPS/EQoS/QDMA/N60 Pro 等 9 个提交 | `12f6f3f9d1` 等 | `git diff --check`、`sh -n`、`eth_rx0=221` 保留 |
+| 3.4 可移植 feed 补丁 | 导入 6 个 chasey feed 新增补丁 | `757f0aa4d3` | 当前 HEAD；干净 6.12.121 全序重放 0 reject/0 failed，fuzz 仍为基线 30 |
+
+阶段 3b 没有整批 cherry-pick chasey feed 合并：`954c7608be` / `9ed085f9a9` 基于 6.12.118，直接应用会覆盖本地 6.12.121 HNAT/QDMA/WED 语义。未导入项（AN8855、QDMA queue remap、WED WMM、HNAT source refresh 等）仍需逐项按 6.12.121 重建并验证；禁止整包搬运。
+
+**阶段 4（能力建设，仍未完成）**：补实机验收能力（长稳 uptime、吞吐/CPU、模块加载卸载、热插拔异常恢复），把当前「构建验证」升级为「运行验证」。当前全量 `make -j6 world` 仍有一次失败日志（`.buildlogs/full-6.12.121-20261214-042218.log`：`Error 2`；`toolchain/musl` 缺 `kernel-` 版本文件、host ncurses 受 `/tmp/build-tools/extracted/usr/include/curses.h` 污染），因此不得宣称 2026-12-14 当前分支全量构建已通过。
 
 ---
 
