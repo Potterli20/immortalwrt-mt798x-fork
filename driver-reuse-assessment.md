@@ -1,7 +1,7 @@
 # openwrt-25.12-6.12 私有驱动代码资源梳理、评估与复用方案
 
 > 初稿日期：2026-11-13　初稿基线：`openwrt-25.12-6.12` @ `22ab70e78e`，内核 `6.12.112`
-> **当前更新（2026-12-14）：分支 HEAD `757f0aa4d387258a77a5a5d0270e0be8bdd2a46a`，内核 `6.12.121`**
+> **当前更新（2026-12-14）：分支 HEAD `50c5f21abd577019d3ef99e0adeb3bd38cdd9726`，内核 `6.12.121`**
 > 当前配置栈仍为 `mtwifi-cfg-ucode + iwinfo-ucode`；`mt_wifi` 已对齐 chasey `25.12` 的 7.6.7.3 拆分安全补丁集（67 个 `patches-7673` 补丁）。
 > 评估范围：`/home/potter-lgy/immortalwrt-mt798x-6.6-padavanonly`、`/home/potter-lgy/wt-medyma`（`dev/medyma-npu` @ `e285fae271`）、`chasey-dev/immortalwrt-mt798x-rebase@25.12`、本机同源树、项目记忆与 git 历史
 > 方法：全树只读盘点 + 构建产物/日志复核 + git 历史与官方规则核对。初稿为只读评估；后续 M1/M2/M3、ImmortalWrt `718b889321` 合并及 chasey 分阶段移植以 git 提交为准，本报告同步记录证据。历史证据保留原始日期，不冒充当前构建状态。
@@ -265,9 +265,11 @@ feed 版 `mtk_npu/Config.in:68` 只有 `config MTK_NPU_HNAT`（无 `default y if
 | 3.1 mtwifi-cfg-ucode | 5 个安全/quick-settings 提交 | `d830b95c30` 等 | 包内编译成功，产物 `mtwifi-cfg-ucode-3-r2.apk` |
 | 3.2 mt_wifi 7.6.7.3 patch set | 对齐 chasey 65 个补丁 + 2 个本地独有补丁 | `67acb58374` | 67/67 隔离全序 dry-run，0 reject/0 fuzz；未 clean compile |
 | 3.3 低风险 MTK bugfix | smp/RPS/EQoS/QDMA/N60 Pro 等 9 个提交 | `12f6f3f9d1` 等 | `git diff --check`、`sh -n`、`eth_rx0=221` 保留 |
-| 3.4 可移植 feed 补丁 | 导入 6 个 chasey feed 新增补丁 | `757f0aa4d3` | 当前 HEAD；干净 6.12.121 全序重放 0 reject/0 failed，fuzz 仍为基线 30 |
+| 3.4 可移植 feed 补丁 | 导入 6 个 chasey feed 新增补丁 | `757f0aa4d3` | 干净 6.12.121 全序重放 0 reject/0 failed，fuzz 仍为基线 30 |
+| 3.5 ePHY v2.5.3 配套 | `as21xxx`→`as2xxxx` 固件包、新增 `as22x1x_fw.bin`、`CONFIG_SRAM=y` | `50c5f21abd` | 与 chasey `954c7608be` 一致；`as2xxxx/compile` 成功 |
+| 3.6 hnat-detect | chasey 14 个修复：依赖/dummy0/15 字符接口名/firewall 转发/inverted network/串行化/失败上报/Rx PPD detach/firewall reload/交换前缀/LAN 覆盖/helper 精简/注释/`ip` 依赖 | `50c5f21abd` | 与 chasey `419ca3e139` 一致；5 个 ucode 模块 `ucode -cmodule` 通过，`hnat-detect/compile` 成功 |
 
-阶段 3b 没有整批 cherry-pick chasey feed 合并：`954c7608be` / `9ed085f9a9` 基于 6.12.118，直接应用会覆盖本地 6.12.121 HNAT/QDMA/WED 语义。未导入项（AN8855、QDMA queue remap、WED WMM、HNAT source refresh 等）仍需逐项按 6.12.121 重建并验证；禁止整包搬运。
+阶段 3b 没有整批 cherry-pick chasey feed 合并：`954c7608be` / `9ed085f9a9` 基于 6.12.118，直接应用会覆盖本地 6.12.121 HNAT/QDMA/WED 语义。剩余未导入项（AN8855、QDMA queue remap、WED WMM、HNAT source refresh 等）仍需逐项按 6.12.121 重建并验证；禁止整包搬运。ePHY v2.5.3 及其固件/配置配套已单独移植，`as2xxxx` 固件包与 `CONFIG_SRAM=y` 均按 chasey 落地。
 
 **阶段 4（能力建设，仍未完成）**：补实机验收能力（长稳 uptime、吞吐/CPU、模块加载卸载、热插拔异常恢复），把当前「构建验证」升级为「运行验证」。当前全量 `make -j6 world` 仍有一次失败日志（`.buildlogs/full-6.12.121-20261214-042218.log`：`Error 2`；`toolchain/musl` 缺 `kernel-` 版本文件、host ncurses 受 `/tmp/build-tools/extracted/usr/include/curses.h` 污染），因此不得宣称 2026-12-14 当前分支全量构建已通过。
 
