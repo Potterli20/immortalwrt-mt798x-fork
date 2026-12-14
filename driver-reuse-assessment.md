@@ -26,7 +26,7 @@
 
 ### 1.1 四块核心闭源驱动（git 跟踪、有 6.12 产物、入选种子）
 
-> 下表是 2026-11-13 初稿的 `6.12.112` 产物快照，保留作历史证据；当前内核已升到 `6.12.121`，最终产物名/vermagic 应以最新成功全量构建为准。当前分支尚未有一次在 `6.12.121 + 阶段 3a/3b` 状态下的成功 `make -j6 world`，不得把下表误读为当前构建已通过。
+> 下表是 2026-11-13 初稿的 `6.12.112` 产物快照，保留作历史证据；当前内核已升到 `6.12.121`，最终产物名/vermagic 以 2026-12-14 成功全量构建（`.buildlogs/full-6.12.121-20261214-071245.log`，`BUILD_EXIT=0`）为准，不得把下表的 6.12.112 名称误读为当前产物。
 
 | 包 | PKG_VERSION | 源码/哈希 | 6.12.112 产物（初稿） | 种子选中 |
 |---|---|---|---|---|
@@ -271,7 +271,13 @@ feed 版 `mtk_npu/Config.in:68` 只有 `config MTK_NPU_HNAT`（无 `default y if
 
 阶段 3b 没有整批 cherry-pick chasey feed 合并：`954c7608be` / `9ed085f9a9` 基于 6.12.118，直接应用会覆盖本地 6.12.121 HNAT/QDMA/WED 语义。剩余未导入项（AN8855、QDMA queue remap、WED WMM、HNAT source refresh 等）仍需逐项按 6.12.121 重建并验证；禁止整包搬运。ePHY v2.5.3 及其固件/配置配套已单独移植，`as2xxxx` 固件包与 `CONFIG_SRAM=y` 均按 chasey 落地。
 
-**阶段 4（能力建设，仍未完成）**：补实机验收能力（长稳 uptime、吞吐/CPU、模块加载卸载、热插拔异常恢复），把当前「构建验证」升级为「运行验证」。当前全量 `make -j6 world` 仍有一次失败日志（`.buildlogs/full-6.12.121-20261214-042218.log`：`Error 2`；`toolchain/musl` 缺 `kernel-` 版本文件、host ncurses 受 `/tmp/build-tools/extracted/usr/include/curses.h` 污染），因此不得宣称 2026-12-14 当前分支全量构建已通过。
+**2026-12-14 上游复查（网络恢复后重新 fetch）**：六个上游 ref 为 chasey `25.12` `419ca3e139`、ImmortalWrt `openwrt-25.12` `718b889321`、padavanonly `openwrt-24.10-6.6` `c7b9308b29a`、Yuzhii0718 `openwrt-24.10-6.6` `b69a0a5426f`、DOITfit `mtwifi-7.6.7.3` `1052e6470b5`、MTK feeds `main` `a675a9491a6` / `git01` `526e416e20e`。结论：
+- DOITfit 新增的 5 个修复补丁（RX fragment / FT-RSN / 4addr / broadcast isolation / IAPP）已被本地 chasey 拆分补丁 `048/049/051/052/056` 覆盖，且本地版本更完整（如 `049` 多了 BSS index 检查），无需再移植。
+- Yuzhii0718 的新提交是 6.6 + mt_wifi 7.6.6.1 的 saenguine / v7661 patch refresh，与本树 7.6.7.3 不兼容，无新增可移植项。
+- MTK feeds `git01` 最新 HNAT FE reset 修复 `526e416e20e` 已在本地 `hnat_nf_hook.c` 中存在（`MTK_FE_RESET_NAT_DONE` 分支调用 `hnat_warm_init()`），无需重复应用。
+- chasey 复杂 feed 补丁（HNAT 队列宏 / DSA / PPPoE bridge、RSS v6 DIM 并发、`pcs` neg_mode）语义差异大且缺实机验证条件；在 6.12.121 全序 replay（1071 补丁、0 失败、0 reject、fuzz 基线 30）已通过的前提下，不盲合入覆盖既有语义。
+
+**阶段 4（构建验证已完成，实机验收仍未完成）**：2026-12-14 全量 `make -j6 world` 在修复宿主环境后成功：日志 `.buildlogs/full-6.12.121-20261214-071245.log`，**`BUILD_EXIT=0`**、36831 行、0 致命错误；产出 70 个 sysupgrade 镜像、134 个 `6.12.121` apk，rootfs `lib/modules/6.12.121/` 内 `mt_wifi.ko`（36.2 MB）/ `mtk_warp.ko` / `mtk_warp_proxy.ko` / `conninfra.ko` / `mtkhnat.ko` 齐全，关键 apk（`kmod-mt_wifi-6.12.121.7.6.7.3-r1`、`kmod-warp`、`kmod-conninfra`、`kmod-mediatek_hnat`、`hnat-detect-1-r3`、`mtwifi-cfg-ucode-3-r2`、`iwinfo-ucode-1.0-r1`）均在。`as2xxxx-firmware` 未被当前配置选中（13 份种子从未选过），此前已单独 `as2xxxx/compile` 验证通过。此前失败均为宿主环境问题而非代码缺陷：缺 `python3-setuptools`/`swig`（u-boot prereq）、elfutils 需 gawk、内核 `headers_install` 需 `rsync`、以及 `/` 被 ZCode rollout 日志占满（已清理 304 GiB 旧日志）。env 依赖通过隔离目录注入：`/tmp/zcode-gawk-setup/bin`（gawk）、`/tmp/zcode-hostdeps/root/usr/bin`（swig+rsync）、`PYTHONPATH=/tmp/zcode-hostdeps/pylibs`（setuptools）。补实机验收能力（长稳 uptime、吞吐/CPU、模块加载卸载、热插拔异常恢复）仍未完成，当前结论限于「构建验证」，不宣称实机运行验证。
 
 ---
 
