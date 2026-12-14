@@ -14,11 +14,11 @@ Reviewed-by: Andrew Lunn <andrew@lunn.ch>
 Link: https://patch.msgid.link/e821b302-5fe6-49ab-aabd-05da500581c0@gmail.com
 Signed-off-by: Jakub Kicinski <kuba@kernel.org>
 ---
- drivers/net/phy/realtek.c | 12 ++++++++++--
+ drivers/net/phy/realtek/realtek_main.c | 12 ++++++++++--
  1 file changed, 10 insertions(+), 2 deletions(-)
 
---- a/drivers/net/phy/realtek.c
-+++ b/drivers/net/phy/realtek.c
+--- a/drivers/net/phy/realtek/realtek_main.c
++++ b/drivers/net/phy/realtek/realtek_main.c
 @@ -736,7 +736,11 @@ static int rtlgen_read_mmd(struct phy_de
  {
  	int ret;

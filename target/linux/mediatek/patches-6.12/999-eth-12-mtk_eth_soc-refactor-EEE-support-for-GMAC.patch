@@ -87,7 +87,7 @@ Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
  	mcr |= MAC_MCR_TX_EN | MAC_MCR_RX_EN | MAC_MCR_FORCE_LINK;
  	mtk_w32(mac->hw, mcr, MTK_MAC_MCR(mac->id));
 +
-+	if (mode == MLO_AN_PHY && phy)
++	if (mode == MLO_AN_PHY && phy && speed == SPEED_1000)
 +		mtk_gdm_mac_setup_eee(mac, mac->tx_lpi_enabled &&
 +					   phy_init_eee(phy, false) >= 0);
  }

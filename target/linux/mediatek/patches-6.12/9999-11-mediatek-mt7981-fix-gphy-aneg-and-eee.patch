@@ -1,0 +1,47 @@
+From: Yuzhii0718 <admin@yuzhii0718.eu.org>
+Date: Tue, 24 Nov 2026 21:10:00 +0800
+Subject: [PATCH] mediatek: mt7981: fix GPHY autoneg and 100M link handling
+
+On MT7981 boards where a standalone GMAC2/eth1 with the built-in GPHY is
+used as WAN port, a 100M link (100M cable, 100M ONT or old gigabit port)
+is reported as 1Gbps/Full before autoneg completes. Cold boot, cable
+re-plug and "ifconfig eth1 down/up" all end up without a DHCP lease and
+with unreachable static IP, until a manual "ethtool -s eth1 ..." starts
+a second autoneg run.
+
+Three changes:
+
+ - mtk_gphy_cl22_read_status(): drop the vendor hack that forces
+   link=1/speed=1000/duplex=full while autoneg is still in progress and
+   simply return genphy_read_status(). That hack is what produced the
+   bogus 1Gbps/Full link.
+
+ - mt7981_phy_finetune(): enable the GPHY hardware auto downshift bit
+   (MTK_PHY_ENABLE_DOWNSHIFT) so that a 100M peer falls back to 100M
+   instead of failing gigabit autoneg.
+
+ - mtk_gdm_mac_link_up(): only enable MAC side EEE at SPEED_1000.
+   mtk_gdm_mac_setup_eee() only implements the 1000M and 100M cases, and
+   forcing MAC_MCR_FORCE_EEE100 at 100M triggers
+   "detect GMAC2 Rx hang!" during renegotiation.
+
+Signed-off-by: Yuzhii0718 <admin@yuzhii0718.eu.org>
+---
+Rebased for kernel 6.12: the mtk_gphy_cl22_read_status() vendor hack is not
+present in this tree, so only the GPHY downshift change is kept here; the 100M EEE guard is folded into 999-eth-12 where the EEE call is introduced.
+
+---
+--- a/drivers/net/phy/mediatek/mtk-ge-soc.c
++++ b/drivers/net/phy/mediatek/mtk-ge-soc.c
+@@ -845,6 +845,11 @@
+ 		       0x0013, 0x0005 };
+ 	int i, k;
+ 
++	/* Enable HW auto downshift */
++	phy_modify_paged(phydev, MTK_PHY_PAGE_EXTENDED_1,
++			 MTK_PHY_AUX_CTRL_AND_STATUS,
++			 0, MTK_PHY_ENABLE_DOWNSHIFT);
++
+ 	/* 100M eye finetune:
+ 	 * Keep middle level of TX MLT3 shapper as default.
+ 	 * Only change TX MLT3 overshoot level here.

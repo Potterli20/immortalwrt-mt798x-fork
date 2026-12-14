@@ -13,11 +13,11 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 Link: https://patch.msgid.link/b9a76341da851a18c985bc4774fa295babec79bb.1728565530.git.daniel@makrotopia.org
 Signed-off-by: Paolo Abeni <pabeni@redhat.com>
 ---
- drivers/net/phy/realtek.c | 41 +++++++++++++++++++++++++++++++--------
+ drivers/net/phy/realtek/realtek_main.c | 41 +++++++++++++++++++++++++++++++--------
  1 file changed, 33 insertions(+), 8 deletions(-)
 
---- a/drivers/net/phy/realtek.c
-+++ b/drivers/net/phy/realtek.c
+--- a/drivers/net/phy/realtek/realtek_main.c
++++ b/drivers/net/phy/realtek/realtek_main.c
 @@ -80,15 +80,18 @@
  
  #define RTL822X_VND2_GANLPAR				0xa414
