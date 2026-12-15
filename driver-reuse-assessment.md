@@ -279,6 +279,13 @@ feed 版 `mtk_npu/Config.in:68` 只有 `config MTK_NPU_HNAT`（无 `default y if
 
 **阶段 4（构建验证已完成，实机验收仍未完成）**：2026-12-14 全量 `make -j6 world` 在修复宿主环境后成功：日志 `.buildlogs/full-6.12.121-20261214-071245.log`，**`BUILD_EXIT=0`**、36831 行、0 致命错误；产出 70 个 sysupgrade 镜像、134 个 `6.12.121` apk，rootfs `lib/modules/6.12.121/` 内 `mt_wifi.ko`（36.2 MB）/ `mtk_warp.ko` / `mtk_warp_proxy.ko` / `conninfra.ko` / `mtkhnat.ko` 齐全，关键 apk（`kmod-mt_wifi-6.12.121.7.6.7.3-r1`、`kmod-warp`、`kmod-conninfra`、`kmod-mediatek_hnat`、`hnat-detect-1-r3`、`mtwifi-cfg-ucode-3-r2`、`iwinfo-ucode-1.0-r1`）均在。`as2xxxx-firmware` 未被当前配置选中（13 份种子从未选过），此前已单独 `as2xxxx/compile` 验证通过。此前失败均为宿主环境问题而非代码缺陷：缺 `python3-setuptools`/`swig`（u-boot prereq）、elfutils 需 gawk、内核 `headers_install` 需 `rsync`、以及 `/` 被 ZCode rollout 日志占满（已清理 304 GiB 旧日志）。env 依赖通过隔离目录注入：`/tmp/zcode-gawk-setup/bin`（gawk）、`/tmp/zcode-hostdeps/root/usr/bin`（swig+rsync）、`PYTHONPATH=/tmp/zcode-hostdeps/pylibs`（setuptools）。补实机验收能力（长稳 uptime、吞吐/CPU、模块加载卸载、热插拔异常恢复）仍未完成，当前结论限于「构建验证」，不宣称实机运行验证。
 
+**2026-12-14 追加移植与验证（未提交工作树）**：本轮重新 fetch 六个上游 ref 后，确认 chasey / ImmortalWrt / MTK feeds / Yuzhii / padavanonly 的既有结论未变。对仍可安全落地的两项做了移植：
+- `target/linux/mediatek/patches-6.12/999-dts-12-arm64-dts-mediatek-add-mt7981-pinctrl.patch` 从 v1 更新到 chasey/MTK feed v2（blob `5b77381faf4d`），补齐本地已导入的 `999-dts-mt7981-rfb-11` 所引用但缺失的 `mmc0_pins_default` / `mmc0_pins_uhs`；纯 DTS 增量，不触碰 HNAT/QDMA/WED 语义。
+- `target/linux/mediatek/patches-6.12/999-ppe-05-xt_FLOWOFFLOAD-add-DSCP-learning-flow.patch` 按 DOITfit `ee01e6090e1e` 补 `nf_ct_qos_ext_add()` 的 `nf_ct_ext_add()` 失败早返回，避免默认 `nf_conntrack_qos=3` 下的 NULL 解引用；同步修正版本号、diffstat 与 hunk 行数。
+- 干净 6.12.121 全序 replay：1072 patches、0 failed hunk、0 `.rej`、29 fuzz（基线）；生成头中可见 `return NULL` 守卫与两个 MT7981 MMC pinctrl label。RFB DTS 与 eMMC overlay 用 U-Boot 的 `dtc` 编译成功（RFB 4 条既有 warning，overlay 0 条）。
+- 当前配置下 `make -j6 target/linux/compile V=s` 成功：`.buildlogs/kernel-compile-ports-20261214.log`，`KERNEL_COMPILE_EXIT=0`、4519 行、0 致命错误、0 patch failure，`CC net/netfilter/nf_conntrack_qos.o` 正常产出。首次失败是环境缺 `libsigsegv.so.2`，通过 `LD_LIBRARY_PATH=/tmp/zcode-gawk-setup/extracted/usr/lib/x86_64-linux-gnu` 修复后重试通过，不是源码缺陷。
+- 回归：`git diff --check`=0，`mtk-driver-intro-selftest.py` 17/0、`check-driver-integration.py` 7/0、相关 shell `sh -n` 通过。用户原有的 `999-eth-17` v2 修改与未跟踪 `719-v7.4-...pskb_expand_head.patch` 未改动；本轮未切分支、未提交、未推送、未打 tag。
+
 ---
 
 ## 附录：本报告引用的关键证据路径
