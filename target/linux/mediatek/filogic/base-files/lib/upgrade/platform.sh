@@ -198,6 +198,7 @@ platform_do_upgrade() {
 	clx,s20m|\
 	clx,s20p|\
 	cmcc,rax3000m-emmc|\
+	cmcc,xr30-emmc|\
 	glinet,gl-mt2500|\
 	glinet,gl-mt2500-airoha|\
 	glinet,gl-mt6000|\
@@ -488,6 +489,7 @@ platform_copy_config() {
 	clx,s20m|\
 	clx,s20p|\
 	cmcc,rax3000m-emmc|\
+	cmcc,xr30-emmc|\
 	glinet,gl-mt2500|\
 	glinet,gl-mt2500-airoha|\
 	glinet,gl-mt6000|\
