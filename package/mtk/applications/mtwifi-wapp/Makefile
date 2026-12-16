@@ -46,7 +46,7 @@ endef
 define Package/mtwifi-wapp-openssl11/description
   wapp and wappctrl are prebuilt against libssl.so.1.1 / libcrypto.so.1.1 and
   carry a DT_NEEDED for exactly those SONAMEs, and no source is available to
-  rebuild them against OpenSSL 3.  This tree builds OpenSSL 3.5.9, whose
+  rebuild them against OpenSSL 3.  This tree builds OpenSSL 3.5.10, whose
   libssl.so.3 / libcrypto.so.3 have different SONAMEs, so they cannot satisfy
   those binaries.
 
