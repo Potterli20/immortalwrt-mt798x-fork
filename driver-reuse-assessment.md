@@ -1,7 +1,7 @@
 # openwrt-25.12-6.12 私有驱动代码资源梳理、评估与复用方案
 
 > 初稿日期：2026-11-13　初稿基线：`openwrt-25.12-6.12` @ `22ab70e78e`，内核 `6.12.112`
-> **当前更新（2026-12-17）：内核 `6.12.122`（sha256 `9996dbb27157f37ead16b49d64fef540a5a49e87165aeb129dd088d1dfc18f3a`），干净树全序 replay 1072/1072 补丁通过；6.12.122 全量构建/实机验证尚未进行。上一次成功全量构建基线仍为 2026-12-14 的 `6.12.121`、HEAD `50c5f21abd577019d3ef99e0adeb3bd38cdd9726`**
+> **当前更新（2026-12-18）：内核 `6.12.122`（sha256 `9996dbb27157f37ead16b49d64fef540a5a49e87165aeb129dd088d1dfc18f3a`），干净树全序 replay 1072/1072 补丁通过；6.12.122 全量 `make -j6 world` 构建 `BUILD_EXIT=0`（日志 `.buildlogs/full-6.12.122-20261218-135453.log`，70 sysupgrade 镜像、134 个 6.12.122 apk，关键 .ko 齐全；构建前应用了 MTK feed `dc15e8aadea` 的 eth-90/ppe-11/ppe-29 刷新）。实机验证仍未进行。上一次成功全量构建基线为 2026-12-14 的 `6.12.121`、HEAD `50c5f21abd577019d3ef99e0adeb3bd38cdd9726`**
 > 当前配置栈仍为 `mtwifi-cfg-ucode + iwinfo-ucode`；`mt_wifi` 已对齐 chasey `25.12` 的 7.6.7.3 拆分安全补丁集（67 个 `patches-7673` 补丁）。
 > 评估范围：`/home/potter-lgy/immortalwrt-mt798x-6.6-padavanonly`、`/home/potter-lgy/wt-medyma`（`dev/medyma-npu` @ `e285fae271`）、`chasey-dev/immortalwrt-mt798x-rebase@25.12`、本机同源树、项目记忆与 git 历史
 > 方法：全树只读盘点 + 构建产物/日志复核 + git 历史与官方规则核对。初稿为只读评估；后续 M1/M2/M3、ImmortalWrt `718b889321` 合并及 chasey 分阶段移植以 git 提交为准，本报告同步记录证据。历史证据保留原始日期，不冒充当前构建状态。
