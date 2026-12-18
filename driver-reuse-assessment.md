@@ -103,9 +103,29 @@
 
 feed 版 `mtk_npu/Config.in:68` 只有 `config MTK_NPU_HNAT`（无 `default y if`、无 `MTK_NPU_24_10_*_BACKEND`），`Makefile` 也没有 `Build/Compile` 的 `$(error)` 守卫——**是另一个更上游的版本**。本轮 `0fa7a92ef6` 的 4 行修复**不能** cherry-pick 到 feed 版。用户若将来启用 feed `kmod-npu`，需重新做 kconfig 求解验证，不能复用结论。
 
----
+### 2.5 padavanonly `c377f2a9263` HNAT/以太网修复集能否移植到 6.12（2026-12-18 逐项审计）
 
-## 3. 历史复用案例、最佳实践与踩坑（本地可核证据）
+用户问「HNAT/以太网修复集能不能搞 6.12」。结论：**不能整体照搬，但其中 2 个真 bug 已按语义移植；其余绝大多数已在本地 6.12 树中存在或不适用。** 逐项依据如下。
+
+**来源**：padavanonly `openwrt-24.10-6.6` 的 `c377f2a9263`（1 个提交，27 文件 / +2768/−208），本树以 `upstream-check/padavanonly-current` 引用保存，全程只读分析。
+
+**关键判断**：该提交的多数补丁标题自己就写明是「use the Linux 6.12 FOE cache clear sequence」「align NETSYS v2 PPE setup with Linux 6.12」——即把 6.6 时代的 out-of-tree HNAT 向 6.12 行为对齐。本树**就是** 6.12，且本地 HNAT 是更新的 feed 派生版本（`hnat.c` 1945 行含 `hnat_api.c` 拆分；6.6 的 `hnat.c` 仅 1036 行），已经具备：三把锁（`cah_lock`/`entry_lock`/`flow_entry_lock`，`hnat.c:1771-1773`）、带版本感知和 idle-wait 的 `hnat_cache_clr`（`hnat.c:979-1082`）、`ppe_busy_wait`（`hnat.c:1334`）、带 NULL 检查/逐条加锁/每 PPE 清缓存的 `entry_delete_by_mac`（`hnat.c:392`），以及等价于 6.6 `99999-6168` 的双 CPU 口补丁 `999-dsa-07` 和配套 DTS。整体套用只会把 6.12 变回落后的 6.6 形态，属明确回归。
+
+**逐项分类**（18 个 9999 补丁 + 4 个源文件修改 + 3 个 DTS/board 改动）：
+
+| 类别 | 项目 | 判定 |
+|---|---|---|
+| 已在本树（无需移植） | 核心 `hnat.c` 的 cache/SMA 加锁、`hnat_clear_bound`、`entry_delete_by_mac` 加固（`cah_lock`/`entry_lock`、NULL 检查、逐 PPE 清缓存） | 本地 `hnat.c:392/979-1082/1771` 已全部具备且更完善 |
+| 已在本树 | `9999-09` 6.12 FOE cache clear 序列、`9999-11` NETSYS v2 PPE init、`9999-12` wait-idle-before-disable | 本地 `__hnat_cache_clr` 的 idle-wait（`hnat.c:1002-1015`）和版本感知 preserved-line（`hnat.c:1033`）已覆盖；`999-ppe-14` 主线段亦已覆盖 |
+| 已在本树 | `99999-6168` mt7531 双 CPU 口 + DTS cpu-port | 本地 `999-dsa-07` + `999-dts-mt7986b-rfb-05-dual-cpu-port` 已存在，且三台涉事设备 DTS 均在本地 |
+| 已在本树/不适用 | `9999-06/07` GDMA FRC 转发恢复、`9999-08` cache snapshot debugfs、`9999-16/17/18` PPD RCU/调试/回退 | 本地 PPD 走 `files-6.12` + `999-zzz-51xx` 系列，PPD 已用 `dev_get_by_name`/`NETDEV_UNREGISTER`+`dev_put` 引用计数；6.6 的 `ppd_dev __rcu` 模型对应另一套 out-of-tree 结构 |
+| 不适用（试验性） | `999999-test` ADMAv2/RXv2（补丁正文标注 "Test only. ADMAv2 can hang on malformed frames"） | 本地 NETSYS_V2 且无 `CONFIG_MEDIATEK_NETSYS_RX_V2`，不启用；其中 ADMA 监控 stride/bounds 等子修复另记 backlog |
+| **已移植** | `9999-13` VLAN skb 所有权（UAF/double-free） | 本地 `hnat_nf_hook.c` 两处：`do_hnat_ext_to_ge` 的 `vlan_insert_tag()` 和 `do_hnat_ext_to_ge2` 的 `skb_vlan_untag()` 失败后均 `return -1`→调用方 `NF_ACCEPT`/`goto drop` 继续用已释放 skb。6.12 内核 `if_vlan.h:416-439` 明确这两个 API 失败时已 `dev_kfree_skb_any`/`kfree_skb`。已改为 `return 0`（NF_STOLEN），并加注释。无补丁占用这两处，直接改 `files-6.12` 源文件 |
+| 已核对无需移植 | `9999-15` GSO TX 描述符预算 | 本地 6.12 `mtk_tx_map` 用动态描述符分配（`mtk_tx_map_info` 每描述符检查 `last_free` 返回 -1→`err_dma` 释放 segment），与 6.6 的预计算 `tx_num` 模型不同；软件 GSO 后不存在「用已 consumed skb 返回 BUSY」的问题 |
+
+**验证**：修改后干净树全序 replay **1072/1072** 补丁通过、0 reject、0 failed hunk，且两处修复在全部补丁应用后仍存活于 `hnat_nf_hook.c`（行 840/891）。`hnat_nf_hook.o` 以模块 Makefile 的 `-Werror` 单独编译通过（427600 字节）。**全量 `make -j6 world`：`BUILD_EXIT=0`**（2026-12-18，日志 `.buildlogs/full-6.12.122-hnat-20261218-160327.log`，70 sysupgrade 镜像、134 个 6.12.122 apk，关键 .ko 齐全，构建日志中 `CC [M] hnat_nf_hook.o` 确认修复已编入，0 致命行——唯一 `check-config Error 126 (ignored)` 是已知 openssh 噪声）。
+
+**未移植项的处理**：以上"已在本树/不适用/试验性"各项不进本提交，保留在 backlog 供后续按需单项重导；不因为上游有新提交就整体套用。
 
 ### 3.1 已成功的跨分支迁移（可做模板）
 

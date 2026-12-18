@@ -739,9 +739,10 @@ static unsigned int do_hnat_ext_to_ge(struct sk_buff *skb, const struct net_devi
 
 		vlan_id = skb_vlan_tag_get_id(skb);
 		if (vlan_id) {
+			/* vlan_insert_tag() consumes the skb on failure. */
 			skb = vlan_insert_tag(skb, skb->vlan_proto, skb->vlan_tci);
 			if (!skb)
-				return -1;
+				return 0;
 		}
 
 		/*set where we come from*/
@@ -788,9 +789,10 @@ static unsigned int do_hnat_ext_to_ge2(struct sk_buff *skb, const char *func)
 		skb->vlan_tci = 0;
 
 		if (ntohs(eth->h_proto) == ETH_P_8021Q) {
+			/* skb_vlan_untag() consumes the skb on failure. */
 			skb = skb_vlan_untag(skb);
 			if (unlikely(!skb))
-				return -1;
+				return 0;
 		}
 
 		if (IS_BOND(dev) &&
