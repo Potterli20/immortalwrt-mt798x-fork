@@ -22,6 +22,23 @@ Merged as a fast-forward of the `Merge Official Source` stream through `aff0c070
 
 The current tree is based on chasey `25.12` @ `419ca3e139f3052a243fed30ae2795552910ac59` for MTK-side follow-up work, but its feed commits are based on kernel 6.12.118. Only the portable subset that applies cleanly to the local 6.12.121 tree has been imported; complex HNAT/QDMA/WED feed semantics are still pending a 6.12.121 rebase. See `driver-reuse-assessment.md` for the current porting status.
 
+### Kernel: [6.12.123](https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.12.123)
+
+```
+Linux 6.12.123 (stable, 2026-12-19; tarball sha256 392e4f76ff9c70efabf4dc6d35ed340934b8b8
+c58e1c02fe8e19c53d842d37d5)
+```
+
+Bumped from 6.12.122. The release carries 750 stable commits. The one directly relevant local change is upstream `f7e37c50833e` / `62a62abea3150` ("net: ethernet: mtk_eth_soc: reset dma_addr for every RX"): `mtk_poll_rx()` had kept one `dma_addr_t` across the whole poll loop and only refreshed it when a replacement buffer was mapped, so release paths re-armed a descriptor with mixed high/low address bits. With `MTK_36BIT_DMA` and DRAM above 4 GiB (reported on an MT7988 board with 8 GiB) the hardware DMAed into memory it did not own, silently corrupting page-cache/page-table pages and panicking during SER. The upstream fix moves `dma_addr = DMA_MAPPING_ERROR` to the top of every loop iteration.
+
+Three local MediaTek patches touched the same `mtk_poll_rx()` hunk and were rebased to keep the upstream per-iteration reset intact: `999-eth-09` (RSS), `999-eth-46` (tunnel offload) and `999-zzz-5110` (rx-ppd redirect). Each now carries the upstream comment block + reset as context between `int mac = 0;` and the descriptor load; `999-eth-09` also drops the redundant function-scope `= DMA_MAPPING_ERROR` initializer.
+
+Also ported this batch: `999-eth-58` — RX_CERCNT error accounting fix from Yuzhii `60a0b3a2c2f`: `rx_errors` was set from `rx_checksum_errors` (RX_CERCNT, an L3/L4 checksum counter that the IP stack already accounts as `InHdrErrors`), producing phantom MAC-level receive errors in `ip -s link` / `/proc/net/dev`. It now aggregates the real MAC counters (`rx_fcs_errors` + `rx_short_errors` + `rx_long_errors` + `rx_overflow`), with the old mapping preserved for MT7628 which has no separate counters; RX_CERCNT stays visible via `ethtool -S` as `rx_checksum_errors`.
+
+Verification: **`patch -f -p1` full ordered replay on a fresh 6.12.123 tree: 1073/1073 patches applied, 0 rejects, 0 failed hunks**; source-level checks confirm both the upstream per-iteration `dma_addr` reset and the new `rx_errors` aggregation survive in the final `mtk_eth_soc.c`. `git diff --check` clean. **Full `make -j6 world` build on the 6.12.123 tree: `BUILD_EXIT=0`** (2026-12-21, log `.buildlogs/full-6.12.123-20261221-112942.log`, 0 fatal lines, 70 sysupgrade images, 134 `6.12.123` apks incl. `kmod-mt_wifi-6.12.123.7.6.7.3-r1.apk` / `kmod-warp` / `kmod-conninfra` / `kmod-mediatek_hnat`, rootfs `lib/modules/6.12.123/` has `mt_wifi.ko` / `mtk_warp*.ko` / `conninfra.ko`). No stale `6.12.122` apks in `bin/`. Real-hardware validation is still **not** claimed.
+
+Upstream research (2026-12-21, via `gh-proxy.org`): ImmortalWrt `openwrt-25.12` (`8801380bef`), chasey `25.12` (`6b6cb49719c`), padavanonly `openwrt-24.10-6.6` (`c377f2a9263`), DOITfit `mtwifi-7.6.7.3` (`1052e6470b`) and MTK feeds `main` (`dc15e8aadea`) are all unchanged since the last research. Yuzhii `openwrt-24.10-6.6` advanced `3806e1b888d` → `7eeb5d777f` with 4 commits; 3 are 6.6-only housekeeping (kernel 6.6.166 bump/refresh, `xor-neon-arm64.ko` rename — not applicable to 6.12), and the RX_CERCNT fix was ported as `999-eth-58`.
+
 ### Kernel: [6.12.122](https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.12.122)
 
 ```

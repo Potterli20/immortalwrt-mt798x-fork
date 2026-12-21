@@ -126,8 +126,8 @@ Subject: [PATCH] net: ethernet: mtk_eth_soc: add rss support
  	bool xdp_flush = false;
  	int idx;
  	struct sk_buff *skb;
-@@ -2439,16 +2407,15 @@ static int mtk_poll_rx(struct napi_struc
- 	dma_addr_t dma_addr = DMA_MAPPING_ERROR;
+@@ -2439,22 +2407,20 @@ static int mtk_poll_rx(struct napi_struc
+ 	dma_addr_t dma_addr;
  	int ppe_idx = 0;
  
 +	if (unlikely(!ring))
@@ -139,6 +139,12 @@ Subject: [PATCH] net: ethernet: mtk_eth_soc: add rss support
  		u32 hash, reason;
  		int mac = 0;
  
+ 		/* The release paths below hand the descriptor back with the
+ 		 * buffer it still holds, so only overwrite its address when
+ 		 * a new buffer was actually mapped for it.
+ 		 */
+ 		dma_addr = DMA_MAPPING_ERROR;
+-
 -		ring = mtk_get_rx_ring(eth);
 -		if (unlikely(!ring))
 -			goto rx_done;
