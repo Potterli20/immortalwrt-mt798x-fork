@@ -1,5 +1,5 @@
 ---
-[v1] net: phy: sfp: enhance logging for SFP module troubleshooting
+[v2] net: phy: sfp: Fix log-dump logic and remove line-side interface status dump
 
 Add SFP debug messages to info level and add detailed diagnostic
 information:
@@ -7,6 +7,7 @@ information:
 - Dump System/Line interface status
 - Dump SFP, PHY, and Host link mode
 ---
+v2: Fix log-dump logic and remove line-side interface status dump
 v1: enhance logging for SFP module troubleshooting
 ---
 
@@ -35,22 +36,22 @@ diff --git a/drivers/net/phy/phylink.c b/drivers/net/phy/phylink.c
 index 8c2c342..3026ea4 100644
 --- a/drivers/net/phy/phylink.c
 +++ b/drivers/net/phy/phylink.c
-@@ -1726,6 +1726,15 @@ static void phylink_resolve(struct work_struct *w)
- 				link_state.duplex = pl->phy_state.duplex;
- 			}
- 
-+			if (pl->phydev && !(link_state.link & pl->phy_state.link))
-+				phylink_printk(KERN_DEBUG, pl,
-+					       "resolve link status: system iface=%d, line iface=%d\n",
-+					       link_state.link, pl->phy_state.link);
-+			else if (!link_state.link)
-+				phylink_printk(KERN_DEBUG, pl,
-+					       "resolve link status: system iface=%d\n",
-+					       link_state.link);
+@@ -1831,10 +1831,15 @@ static void phylink_resolve(struct work_
+ 		link_state = pl->phy_state;
+ 		mac_config = link_state.link;
+ 	} else {
+ 		phylink_mac_pcs_get_state(pl, &link_state);
++		if (!link_state.link)
++			phylink_printk(KERN_DEBUG, pl,
++				       "resolve link status: system iface=%d\n",
++				       link_state.link);
 +
- 			/* If we have a PHY, we need to update with the PHY
- 			 * flow control bits.
- 			 */
+ 
+ 		/* The PCS may have a latching link-fail indicator. If the link
+ 		 * was up, bring the link down and re-trigger the resolve.
+ 		 * Otherwise, re-read the PCS state to get the current status
+ 		 * of the link.
+ 		 */
 @@ -3429,7 +3438,7 @@ static void phylink_sfp_set_config(struct phylink *pl,
  	u8 mode = MLO_AN_INBAND;
  	bool changed = false;

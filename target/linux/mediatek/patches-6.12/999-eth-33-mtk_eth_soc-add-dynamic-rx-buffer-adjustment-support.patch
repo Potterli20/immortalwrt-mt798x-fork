@@ -155,11 +155,15 @@ support
  #define	MTK_MAX_LRO_IP_CNT		2
  #define	MTK_HW_LRO_TIMER_UNIT		1	/* 20 us */
  #define	MTK_HW_LRO_REFRESH_TIME		50000	/* 1 sec. */
-@@ -1605,6 +1605,7 @@ struct mtk_eth {
+@@ -1793,7 +1793,8 @@ struct mtk_eth {
  
  	spinlock_t			dim_lock;
  
 +	u32				rx_buf_len;
- 	u32				rx_events;
- 	u32				rx_packets;
- 	u32				rx_bytes;
+-	u32				rx_events;
+-	u32				rx_packets;
+-	u32				rx_bytes;
++	atomic_t			rx_events;
++	atomic_t			rx_packets;
++	atomic_t			rx_bytes;
+ 	struct dim			rx_dim;

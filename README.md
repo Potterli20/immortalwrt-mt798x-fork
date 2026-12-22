@@ -49,6 +49,19 @@ padavanonly `711843c0f6e` was reviewed against a fully patched 7.6.7.3 source tr
 
 Verification (2026-12-22): `vmlinux` + `modules` on a clean 6.12.123 source tree with `CONFIG_MD_RAID456=m` produced `crypto/xor.ko` (`depends=xor-neon-arm64`) and `arch/arm64/lib/xor-neon-arm64.ko` (`vermagic=6.12.123 SMP mod_unload aarch64`), and `KernelPackage/lib-xor` resolves `FILES` and `AUTOLOAD` to these exact names. `make package/mtk/applications/switch/{clean,compile}` produced `switch-2.apk` with 0 warnings; a `-m32` type check rejects the old `long unsigned int` prototype and accepts `size_t`. `make package/mtk/drivers/mt_wifi/{clean,compile}` applied all 70 `patches-7673` with 0 failed hunks, 0 `.rej`, 0 fuzz, and produced `kmod-mt_wifi-6.12.123.7.6.7.3-r1.apk` containing `mt_wifi.ko`; the three guards and their `.o` files were confirmed in the real build directory. Real-hardware validation is still **not** claimed.
 
+### MTK feed follow-up ports (2026-12-23)
+
+MTK feeds `main` advanced `dc15e8aadea` → `73cec6695fab` with 6 commits. Two directly affect patches in this tree:
+
+- `73cec669` refreshes `999-sfp-03` to v2 ("Fix log-dump logic and remove line-side interface status dump"). Ported onto the 6.12.123 ordered patch stream: the `phylink_resolve()` debug hunk now emits only the system-side link status when the link is down, anchored to the actual `else { phylink_mac_pcs_get_state(...) }` branch produced by the preceding phylink patches (the feed's raw v2 hunk line numbers were based on a different phylink layout).
+- `fb635623` refreshes `999-eth-09` to v7 (adding v6 "Fix concurrent access to RX statistics and DIM state" and v7 "Fix RSS configuration update sequence"), ported onto our 6.12.122/123-rebased `999-eth-09` plus its companion `999-eth-33`:
+  - `rx_events` / `rx_packets` / `rx_bytes` in `struct mtk_eth` (added by `999-eth-33`) become `atomic_t`; `mtk_poll_rx()` uses `atomic_add()` on completion and `mtk_handle_irq_rx()` uses `atomic_inc()`, and `dim_update_sample()` reads them with `atomic_read()` under `eth->dim_lock` (v6).
+  - new `mtk_rss_pause()` (with `read_poll_timeout()` on `MTK_RSS_CFG_RDY` / `MTK_RSS_CFG_TIMEOUT_US` and a timeout warning) and `mtk_rss_resume()` helpers replace the open-coded `MTK_RSS_CFG_REQ` toggles. `mtk_rss_init()`, `mtk_rss_uninit()` (disables RSS even on pause timeout) and `mtk_set_rxfh()` (early return when no key/indir, error propagation on pause timeout) now pause hardware before programming/clearing RSS state and resume afterwards (v7).
+
+The other four feed commits (`23cf5a09`, `b80ec7b2` autobuild MAC80211 patch fixes; `f195e6c7` NPU driver/firmware; `a8e808ab` AN8855 32-bit `AIR_MALLOC` fix, already applied separately in `8a321eaad8b`) have no applicable target in this mt_wifi-based tree without a selected NPU consumer. All other tracked upstreams (ImmortalWrt `openwrt-25.12`, chasey `25.12`, padavanonly, Yuzhii, DOITfit `mtwifi-7.6.7.3`) were unchanged.
+
+Verification: clean-tree `patch -f -p1` ordered replay **1073/1073, 0 rejects, 0 failed hunks**; `phylink.o` and `mtk_eth_soc.o` compile cleanly. Full `make -j6 world` on 6.12.123: **`BUILD_EXIT=0`** (2026-12-23, log `.buildlogs/full-6.12.123-mtkfeeds-20261223-000733.log`, 0 fatal lines, 70 sysupgrade images, 93 initramfs images, 134 `6.12.123` apks, `mt_wifi.ko` / `mtk_warp*.ko` / `conninfra.ko` present in rootfs). Real-hardware validation is still **not** claimed.
+
 ### Kernel: [6.12.122](https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.12.122)
 
 ```
