@@ -1,0 +1,34 @@
+Subject: [PATCH] mt_wifi: reject an empty personal PMK before PTK derivation
+
+A personal-network association must not derive a PTK from an all-zero
+PMK slot. Check WPA2-PSK, WPA2-PSK-SHA256 and WPA3-SAE before consuming
+EAPOL-Key message 2. Enterprise and other AKMs retain their existing
+negotiation paths.
+
+This complements the existing AP-side check before EAPOL-Key message 1.
+Ported from padavanonly's 029-security-reject-unset-personal-pmk.patch.
+
+Link: https://github.com/padavanonly/immortalwrt-mt798x-6.6/commit/711843c0f6ef70ea97b22308b30405fa2bd21c18
+---
+--- a/mt_wifi/embedded/security/cmm_wpa.c
++++ b/mt_wifi/embedded/security/cmm_wpa.c
+@@ -6244,6 +6244,19 @@
+ 	}
+ #endif /* OCE_FILS_SUPPORT */
+ 
++	/* Never derive a personal-network PTK from an empty PMK slot. */
++	if (IS_AKM_WPA2PSK(pSecConfig->AKMMap) ||
++	    IS_AKM_WPA2PSK_SHA256(pSecConfig->AKMMap) ||
++	    IS_AKM_WPA3PSK(pSecConfig->AKMMap)) {
++		UINT n;
++		UCHAR present = 0;
++
++		for (n = 0; n < LEN_PMK; n++)
++			present |= pSecConfig->PMK[n];
++		if (!present)
++			return;
++	}
++
+ 	/* Store SNonce*/
+ 	NdisMoveMemory(pHandshake4Way->SNonce, pReceiveEapol->KeyDesc.KeyNonce, LEN_KEY_DESC_NONCE);
+ 

@@ -1,0 +1,25 @@
+Subject: [PATCH] mt_wifi: reject a missing FT KDP event payload
+
+FT_KDP_EventInform() dereferences the event payload for association,
+reassociation and key-request events before its later conditional copy.
+Reject a non-zero event length with a NULL payload before dispatch.
+
+The existing event-content and socket-packet bounds checks are retained.
+This is the missing guard from padavanonly's
+038-security-ft-kdp-event-bounds.patch; its duplicate bounds checks are
+not needed after 049-fix-ft-event-and-rsn-lengths.patch.
+
+Link: https://github.com/padavanonly/immortalwrt-mt798x-6.6/commit/711843c0f6ef70ea97b22308b30405fa2bd21c18
+---
+--- a/mt_wifi/embedded/ap/ap_ftkd.c
++++ b/mt_wifi/embedded/ap/ap_ftkd.c
+@@ -313,6 +313,9 @@
+ 	if (ApIdx >= pAd->ApCfg.BssidNum)
+ 		return;
+ #endif /* FT_KDP_FUNC_SOCK_COMM */
++	if (EventLen && !pEvent)
++		return;
++
+ 	if (sizeof(EvtHdr) + EventLen > sizeof(pFtKdp->Content))
+ 		return;
+ 

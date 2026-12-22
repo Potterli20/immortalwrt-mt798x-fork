@@ -139,7 +139,7 @@ typedef int
 
 typedef void*
 (*AIR_MALLOC)(
-    long unsigned int size);
+    size_t size);
 
 typedef void
 (*AIR_FREE)(

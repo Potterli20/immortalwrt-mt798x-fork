@@ -39,6 +39,16 @@ Verification: **`patch -f -p1` full ordered replay on a fresh 6.12.123 tree: 107
 
 Upstream research (2026-12-21, via `gh-proxy.org`): ImmortalWrt `openwrt-25.12` (`8801380bef`), chasey `25.12` (`6b6cb49719c`), padavanonly `openwrt-24.10-6.6` (`c377f2a9263`), DOITfit `mtwifi-7.6.7.3` (`1052e6470b`) and MTK feeds `main` (`dc15e8aadea`) are all unchanged since the last research. Yuzhii `openwrt-24.10-6.6` advanced `3806e1b888d` → `7eeb5d777f` with 4 commits; 3 are 6.6-only housekeeping (kernel 6.6.166 bump/refresh, `xor-neon-arm64.ko` rename — not applicable to 6.12), and the RX_CERCNT fix was ported as `999-eth-58`.
 
+### 6.12.123 follow-up fixes (2026-12-22)
+
+The earlier XOR assessment was corrected after comparing the actual 6.12.122 and 6.12.123 archives: 6.12.123 also contains upstream `d0afe9a25e94`, which builds `arch/arm64/lib/xor-neon-arm64.ko` instead of `xor-neon.ko`. Yuzhii `7eeb5d777f` is therefore applicable to this tree. `KernelPackage/lib-xor` now matches `xor-neon*.ko` and derives the AutoProbe name from the module actually built, rather than silently omitting the arm64 provider.
+
+MTK feed `a8e808abc335` was applied to the vendored AN8855 switch application: `AIR_MALLOC` takes `size_t`, matching libc `malloc()` on both 32-bit and 64-bit targets; `switch` is release 2. The feed's NPU/firmware and MAC80211 updates were not imported into this mt_wifi-based tree without a selected consumer and runtime validation.
+
+padavanonly `711843c0f6e` was reviewed against a fully patched 7.6.7.3 source tree instead of being copied wholesale. Three missing guards were added as `065`–`067`: reject all-zero personal PMKs before AP PTK derivation, enforce PortSecured on the non-header-translated AP RX path, and reject a non-zero FT KDP event length with a NULL payload. The other RNG/OWE/EAPOL/SAE/WPS/PMF/IAPP/WNM/GAS/RRM/fragment topics are already covered by the chasey-derived series; duplicate FT bounds and SAE/RSN cleanup changes were deliberately not stacked again.
+
+Verification (2026-12-22): `vmlinux` + `modules` on a clean 6.12.123 source tree with `CONFIG_MD_RAID456=m` produced `crypto/xor.ko` (`depends=xor-neon-arm64`) and `arch/arm64/lib/xor-neon-arm64.ko` (`vermagic=6.12.123 SMP mod_unload aarch64`), and `KernelPackage/lib-xor` resolves `FILES` and `AUTOLOAD` to these exact names. `make package/mtk/applications/switch/{clean,compile}` produced `switch-2.apk` with 0 warnings; a `-m32` type check rejects the old `long unsigned int` prototype and accepts `size_t`. `make package/mtk/drivers/mt_wifi/{clean,compile}` applied all 70 `patches-7673` with 0 failed hunks, 0 `.rej`, 0 fuzz, and produced `kmod-mt_wifi-6.12.123.7.6.7.3-r1.apk` containing `mt_wifi.ko`; the three guards and their `.o` files were confirmed in the real build directory. Real-hardware validation is still **not** claimed.
+
 ### Kernel: [6.12.122](https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.12.122)
 
 ```
