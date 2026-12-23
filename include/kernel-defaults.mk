@@ -125,6 +125,10 @@ define Kernel/Configure/Default
 		cp $(LINUX_DIR)/.config.set $(LINUX_DIR)/.config; \
 		cp $(LINUX_DIR)/.config.set $(LINUX_DIR)/.config.prev; \
 	}
+# New mainline symbols (e.g. POSIX_AUX_CLOCKS in 7.3) are absent from the
+# generated .config; feed it through olddefconfig so the later syncconfig
+# during the module build never drops into the interactive prompt.
+	$(_SINGLE)$(KERNEL_MAKE) olddefconfig < /dev/null > /dev/null 2>&1 || true
 	$(_SINGLE) [ -d $(LINUX_DIR)/user_headers ] || $(KERNEL_MAKE) $(if $(findstring uml,$(BOARD)),ARCH=$(ARCH)) INSTALL_HDR_PATH=$(LINUX_DIR)/user_headers headers_install
 	grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | $(MKHASH) md5 > $(LINUX_DIR)/.vermagic
 endef

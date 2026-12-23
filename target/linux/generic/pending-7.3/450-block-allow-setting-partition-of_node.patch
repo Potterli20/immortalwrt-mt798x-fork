@@ -39,7 +39,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  	} *parts;
  	int next;
  	int limit;
-@@ -34,18 +38,28 @@ static inline void put_dev_sector(Sector
+@@ -34,14 +38,24 @@ static inline void put_dev_sector(Sector
  }
  
  static inline void
@@ -48,15 +48,12 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 +		 struct device_node *np)
  {
  	if (n < p->limit) {
- 		char tmp[1 + BDEVNAME_SIZE + 10 + 1];
- 
  		p->parts[n].from = from;
  		p->parts[n].size = size;
 +#ifdef CONFIG_OF
 +		p->parts[n].np = np;
 +#endif
- 		snprintf(tmp, sizeof(tmp), " %s%d", p->name, n);
- 		strlcat(p->pp_buf, tmp, PAGE_SIZE);
+ 		seq_buf_printf(&p->pp_buf, " %s%d", p->name, n);
  	}
  }
  

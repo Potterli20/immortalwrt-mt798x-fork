@@ -73,12 +73,12 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  #endif /* CONFIG_KALLSYMS */
 --- a/scripts/kallsyms.c
 +++ b/scripts/kallsyms.c
-@@ -62,6 +62,7 @@ static struct addr_range percpu_range =
+@@ -56,6 +56,7 @@ static struct addr_range percpu_range =
  static struct sym_entry **table;
  static unsigned int table_size, table_cnt;
  static int all_symbols;
 +static int uncompressed;
- static int absolute_percpu;
+ static int pc_relative;
  
  static int token_profit[0x10000];
 @@ -412,13 +413,17 @@ static void write_src(void)
@@ -162,11 +162,11 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  	/* using the '\0' symbol last allows compress_symbols to use standard
  	 * fast string functions */
  	for (i = 255; i >= 0; i--) {
-@@ -763,6 +776,7 @@ int main(int argc, char **argv)
+@@ -703,5 +703,6 @@ int main(int argc, char **argv)
  		static const struct option long_options[] = {
  			{"all-symbols",     no_argument, &all_symbols,     1},
- 			{"absolute-percpu", no_argument, &absolute_percpu, 1},
 +			{"uncompressed",   no_argument, &uncompressed,   1},
+ 			{"pc-relative",     no_argument, &pc_relative,     1},
  			{},
  		};
  

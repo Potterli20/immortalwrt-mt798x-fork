@@ -15,19 +15,21 @@ v1: Add L2TP flow offload support for NPU
 
 --- a/include/linux/netdevice.h
 +++ b/include/linux/netdevice.h
-@@ -840,6 +840,9 @@ enum net_device_path_type {
- 	DEV_PATH_DSA,
- 	DEV_PATH_MACVLAN,
+@@ -893,4 +893,7 @@ enum net_device_path_type {
  	DEV_PATH_MTK_WDMA,
 +	DEV_PATH_L2TP,
 +	DEV_PATH_PPTP,
 +	DEV_PATH_GRETAP,
+ 	DEV_PATH_TUN,
+ 	DEV_PATH_IEEE80211,
  };
- 
- struct net_device_path {
-@@ -873,9 +876,35 @@ struct net_device_path {
+@@ -929,11 +929,35 @@ struct net_device_path {
+ 		struct {
+ 			u8 wdma_idx;
+ 			u8 queue;
+ 			u16 wcid;
+ 			u8 bss;
  			u8 amsdu;
- 			u8 tid;
  		} mtk_wdma;
 +		struct {
 +			u8 h_source[ETH_ALEN];
@@ -56,16 +58,17 @@ v1: Add L2TP flow offload support for NPU
  	};
  };
  
-+extern int (*mtk_flow_tnl_offloadable)(const struct net_device_path *path);
-+
  #define NET_DEVICE_PATH_STACK_MAX	5
++
++extern int (*mtk_flow_tnl_offloadable)(const struct net_device_path *path);
+ 
  #define NET_DEVICE_PATH_VLAN_MAX	2
  
 --- a/net/core/dev.c
 +++ b/net/core/dev.c
-@@ -164,6 +164,9 @@
- #include "devmem.h"
+@@ -171,6 +171,9 @@
  #include "net-sysfs.h"
+ 
  
 +int (*mtk_flow_tnl_offloadable)(const struct net_device_path *path);
 +EXPORT_SYMBOL(mtk_flow_tnl_offloadable);
