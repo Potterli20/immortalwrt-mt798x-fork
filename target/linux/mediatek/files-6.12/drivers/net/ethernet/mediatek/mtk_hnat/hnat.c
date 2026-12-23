@@ -15,6 +15,7 @@
 #include <linux/delay.h>
 #include <linux/if.h>
 #include <linux/io.h>
+#include <linux/iopoll.h>
 #include <linux/module.h>
 #include <linux/netdevice.h>
 #include <linux/of_device.h>
@@ -404,7 +405,7 @@ int entry_delete_by_mac(u8 *mac)
 	for (i = 0; i < CFG_PPE_NUM; i++) {
 		entry = hnat_priv->foe_table_cpu[i];
 		cnt = 0;
-		for (index = 0; index < DEF_ETRY_NUM; entry++, index++) {
+		for (index = 0; index < hnat_priv->foe_etry_num; entry++, index++) {
 			if (entry->bfib1.state == BIND &&
 			    entry_mac_cmp(entry, mac, ENTRY_CMP_ANY)) {
 				spin_lock_bh(&hnat_priv->entry_lock);
@@ -443,7 +444,7 @@ int entry_delete_by_ip(bool is_ipv4, void *addr)
 	for (i = 0; i < CFG_PPE_NUM; i++) {
 		entry = hnat_priv->foe_table_cpu[i];
 		cnt = 0;
-		for (index = 0; index < DEF_ETRY_NUM; entry++, index++) {
+		for (index = 0; index < hnat_priv->foe_etry_num; entry++, index++) {
 			if (entry->bfib1.state == BIND &&
 			    entry_ip_cmp(entry, is_ipv4, addr, ENTRY_CMP_ANY)) {
 				spin_lock_bh(&hnat_priv->entry_lock);
@@ -483,7 +484,7 @@ static int entry_delete_by_bssid_wcid(u32 wdma_idx, u16 bssid, u16 wcid)
 	for (i = 0; i < CFG_PPE_NUM; i++) {
 		entry = hnat_priv->foe_table_cpu[i];
 		cnt = 0;
-		for (index = 0; index < DEF_ETRY_NUM; entry++, index++) {
+		for (index = 0; index < hnat_priv->foe_etry_num; entry++, index++) {
 			if (entry->bfib1.state != BIND)
 				continue;
 
@@ -621,7 +622,7 @@ static void hnat_flow_entry_teardown_all(u32 ppe_id)
 	int index;
 
 	spin_lock_bh(&hnat_priv->flow_entry_lock);
-	for (index = 0; index < DEF_ETRY_NUM / 4; index++) {
+	for (index = 0; index < hnat_priv->foe_etry_num / 4; index++) {
 		head = &hnat_priv->foe_flow[ppe_id][index];
 		hlist_for_each_entry_safe(flow_entry, n, head, list) {
 			hnat_flow_entry_delete(flow_entry);
@@ -640,7 +641,7 @@ static void hnat_flow_entry_teardown_handler(struct work_struct *work)
 
 	spin_lock_bh(&hnat_priv->flow_entry_lock);
 	for (i = 0; i < CFG_PPE_NUM; i++) {
-		for (index = 0; index < DEF_ETRY_NUM / 4; index++) {
+		for (index = 0; index < hnat_priv->foe_etry_num / 4; index++) {
 			head = &hnat_priv->foe_flow[i][index];
 			hlist_for_each_entry_safe(flow_entry, n, head, list) {
 				/* If the entry has not been used for 30 seconds, teardown it. */
@@ -1333,34 +1334,29 @@ static int hnat_start(u32 ppe_id)
 
 static int ppe_busy_wait(u32 ppe_id)
 {
-	unsigned long t_start = jiffies;
-	u32 r = 0;
+	u32 val;
+	int ret;
 
 	if (ppe_id >= CFG_PPE_NUM)
 		return -EINVAL;
 
-	while (1) {
-		r = readl((hnat_priv->ppe_base[ppe_id] + 0x0));
-		if (!(r & BIT(31)))
-			return 0;
-		if (time_after(jiffies, t_start + HZ))
-			break;
-		mdelay(10);
-	}
+	ret = readl_poll_timeout(hnat_priv->ppe_base[ppe_id] + PPE_GLO_CFG,
+				 val, !(val & BIT(31)), 20, 1000000);
+	if (ret)
+		dev_notice(hnat_priv->dev, "ppe:%s timeout\n", __func__);
 
-	dev_notice(hnat_priv->dev, "ppe:%s timeout\n", __func__);
-
-	return -1;
+	return ret;
 }
 
-static void hnat_stop(u32 ppe_id)
+static int hnat_stop(u32 ppe_id)
 {
 	u32 foe_table_sz;
 	u32 foe_mib_tb_sz;
 	struct foe_entry *entry, *end;
+	int ret;
 
 	if (ppe_id >= CFG_PPE_NUM)
-		return;
+		return -EINVAL;
 
 	/* send all traffic back to the DMA engine */
 	set_gmac_ppe_fwd(NR_GMAC1_PORT, 0);
@@ -1388,7 +1384,15 @@ static void hnat_stop(u32 ppe_id)
 	cr_set_field(hnat_priv->ppe_base[ppe_id] + PPE_TB_CFG, SCAN_MODE, 0);
 	cr_set_field(hnat_priv->ppe_base[ppe_id] + PPE_TB_CFG, KA_CFG, 0);
 
-	ppe_busy_wait(ppe_id);
+	ret = ppe_busy_wait(ppe_id);
+	if (ret) {
+		/* The PPE may still walk the FOE table, so keep the DMA
+		 * allocations instead of freeing memory it can access.
+		 */
+		dev_err(hnat_priv->dev,
+			"PPE%u still busy, retaining DMA tables\n", ppe_id);
+		return ret;
+	}
 
 	/* disable FOE */
 	cr_clr_bits(hnat_priv->ppe_base[ppe_id] + PPE_FLOW_CFG,
@@ -1431,13 +1435,17 @@ static void hnat_stop(u32 ppe_id)
 			dma_free_coherent(hnat_priv->dev, foe_mib_tb_sz,
 					  hnat_priv->foe_mib_cpu[ppe_id],
 					  hnat_priv->foe_mib_dev[ppe_id]);
+		hnat_priv->foe_mib_cpu[ppe_id] = NULL;
 		writel(0, hnat_priv->ppe_base[ppe_id] + PPE_MIB_TB_BASE);
 		kfree(hnat_priv->acct[ppe_id]);
+		hnat_priv->acct[ppe_id] = NULL;
 	}
 
 	/* Release the allocated hnat_flow_entry nodes */
 	if (hnat_priv->foe_flow[ppe_id])
 		hnat_flow_entry_teardown_all(ppe_id);
+
+	return 0;
 }
 
 static void hnat_release_netdev(void)
