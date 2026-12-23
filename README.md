@@ -115,6 +115,29 @@ Config: `target/linux/mediatek/filogic/config-6.12` sets `CONFIG_NET_MEDIATEK_PP
 
 Verification: clean-tree ordered replay **1075/1075 patches, 0 rejects, 0 failed hunks** (the kernel series grew by one and `999-wed-07` was refreshed); mt_wifi `75/75` and warp `13/13` patches replay cleanly on pristine sources. `make -j6 target/linux/compile` on a fresh kernel tree exits 0 with `CONFIG_NET_MEDIATEK_PPE_WARP=y` in `include/config/auto.conf` and `mtk_ppe_wifi_rx_check` in `System.map`; `make -j6 package/mtk/drivers/{warp,mt_wifi}/compile` then builds `kmod-warp-6.12.123.20250408-r1.apk` / `kmod-mt_wifi-6.12.123.7.6.7.3-r1.apk` with 0 warnings, where `mtk_warp.ko` exports `warp_get_tx_wed_idx`/`wifi_rx_tuple_add` and `mt_wifi.ko` references `mtk_ppe_wifi_rx_check`/`warp_get_tx_wed_idx` as undefined symbols resolved by the kernel and the warp module. Real-hardware validation is still **not** claimed.
 
+### ImmortalWrt upstream sync (2026-12-23)
+
+Re-researched all upstream sources over SSH (`git@github.com`, with `gh-proxy.org` for the API): only `immortalwrt/immortalwrt` advanced, from `8801380bef7` to `8ad73ba681c` ("projectsmirrors: drop dead kernel mirror", including `d277e48250 Merge Official Source` and the `OpenWrt v25.12.7` config-default commits). Unchanged since the last check: chasey `25.12` (`6b6cb49719c`), padavanonly `openwrt-24.10-6.6` (`c377f2a9263`), Yuzhii (`7eeb5d777f`), MTK feeds `main` (`73cec6695fab`), DOITfit `mtwifi-7.6.7.3` (`1052e6470b`) and padavanonly `openwrt-25.12-flowoffload-mtwifi` (`9a6875de8cb`). The 48 new commits on `openwrt-25.12` were enumerated with a blob-less clone of the branch and triaged by target applicability.
+
+Ported:
+
+- Build system: `include/image.mk` (the three apk fixes — do not ignore `apk del` errors, do not delete unknown packages, `--no-scripts` moved into the `apk_target` definition), `include/image-commands.mk` (skip Linksys factory padding when `PAGESIZE` is unset), and `include/package-pack.mk` (the revert of the extra `openwrt:section`/`openwrt:cpe` apk tags: released 25.12.0–25.12.6 image builders parse `apk query --fields tags | grep openwrt:abiversion` and break on the multi-tag line).
+- Network/Wi-Fi behaviour: `wifi-scripts` no longer applies proxy ARP to WDS clients (`wireless-device.uc` `ap` detection), `umbim` registers the peer DNS servers via `proto_add_dns_server()` instead of injecting them into the interface config, and `base-files` keeps `device` when migrating a bridge so netifd does not detach an empty bridge.
+- Security patch sets: hostapd gains `040`–`043` (PMK/AKMP match, SAE H2E NULL deref, AMPE MIC length, RADIUS Message-Authenticator) with `050` dropped and `190/600/601/763/803` refreshed (release 11); dnsmasq gains `028`–`036` with `100/200` refreshed (release 6); procd hotplug hardening (`0001`/`0002`/`0004`/`0005`), ustream-ssl (`001`/`002`) and uclient read buffer (`001`) are new patch directories; dropbear enables ECC P-521 by default.
+
+Deliberately not ported, each with a reason:
+
+- Other targets / unused packages: `mpc85xx` (Turris, p2020), `ipq806x` (FAP-421E, mr52), `realtek` rtl931x PCS, the `airoha` DT-overlay/i2c series and `package/kernel/mt76` (this tree has no mt76 package).
+- `iwinfo` `c67b30a5` → `fddb8642`: this tree carries the local mtk backend (`BACKENDS="nl80211 mtk"`, the `libl1parser` dependency and `0002-support-mt798x.patch`); upstream's newer Makefile drops both.
+- `nat46` `adb2f72e` → `14efd846`: source-version bump needs a tarball that is not vendored in `dl/`, and the deleted `001-nat46-netdev-use-netns_immutable…patch` is already carried locally as `100-netns-immutable-6.12.114.patch`.
+- `ca-certificates` 20261130: same reason (no tarball in `dl/`); stays on 20260816-r2 with the idempotent-`mkdir` fix.
+- `package/kernel/linux/Makefile` `SCAN_DEPS` change (`286a9f1`): the local `SUBTARGET_MODULES` already expands to `target/linux/<subtarget>/modules.mk` and `target/linux/feeds/<subtarget>/modules.mk`.
+- `scripts/projectsmirrors.json`: keeps the intentional local mirror order (USTC first, NJU second, iscas demoted after repeated timeouts).
+- `target/linux/generic/pending-6.12/151-net-bridge-…patch`: the local copy uses `n->ha` (the 6.12 `neighbour` API); the upstream tip carries the older `ha` form.
+- `OpenWrt v25.12.7` version/config-default commits (`9b2171e`, `28b2ec1`): not adopted so the fork keeps its own version identity.
+
+Verification: `make package/{libs/uclient,libs/ustream-ssl,system/procd,network/services/dnsmasq,network/services/hostapd,network/config/wifi-scripts,base-files,network/utils/umbim,network/services/dropbear}/{clean,compile} V=s` all exit 0, with no `.rej` files in any of their build directories (log `.buildlogs/upstream-port-20261223.log`; `base-files` and `umbim` were re-run cleanly after a transient disk-full during packaging). No kernel patch or config change was involved, so the 6.12.123 replay baseline is untouched. Real-hardware validation is still **not** claimed.
+
 ### Kernel: [6.12.122](https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.12.122)
 
 ```
