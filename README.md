@@ -90,6 +90,31 @@ Deliberately not ported, with the evidence that decided it: MTK feed `999-eth-56
 
 Verification: the mt_wifi series is unchanged at the driver level (`74/74` patches applied, including the four new ones plus the local `900`/`901`); `make package/mtk/drivers/mt_wifi/{clean,compile}` gives 0 errors and 0 warnings and produces `kmod-mt_wifi-6.12.123.7.6.7.3-r1.apk` containing `mt_wifi.ko`. The HNAT edits live in `files-6.12` (not in any patch), so the kernel ordered replay is unaffected: **1073/1073, 0 rejects, 0 failed hunks** on a clean 6.12.123 tree, and the replayed tree carries both changes. Full `make -j6 world` on 6.12.123: **`BUILD_EXIT=0`** (2026-12-23, log `.buildlogs/full-6.12.123-hnat-wps-20261223-115856.log`, 0 fatal lines, 10 warnings — all pre-existing initramfs `INITRAMFS_SOURCE`/`RD_*` kconfig override notices, 70 sysupgrade images, 69 initramfs images, 134 `6.12.123` apks, no 6.12.122 leftovers under `bin/`). Staged rootfs contains `mt_wifi.ko`, `mtk_warp.ko`, `mtk_warp_proxy.ko`, `conninfra.ko` and `mtkhnat.ko`, and the built `mtkhnat.ko` contains the new `PPE%u still busy, retaining DMA tables` message. Real-hardware validation is still **not** claimed.
 
+### Vendor WARP offload port (2026-12-23)
+
+Ported padavanonly's vendor-WARP data path from `immortalwrt-mt798x-mtwifi` branch `openwrt-25.12-flowoffload-mtwifi` (`9999-z--ppe-warp.patch`, mt_wifi `043-ppe-warp.patch`, warp `002-ppe-warp.patch`). Vendor WARP does not use the native WED flow references, so the PPE gets its own bridge: the WiFi driver stores `{entry, reason, magic}` in the skb headroom of recycled RX buffers, the SoC driver publishes its PPE instance under RCU for the WiFi RX path, and flow installation is allowed without WED. `CONFIG_NET_MEDIATEK_PPE_WARP` is mutually exclusive with `CONFIG_NET_MEDIATEK_SOC_WED`, and the filogic target now enables the former instead of the latter.
+
+Kernel — `target/linux/mediatek/patches-6.12/999-ppe-46-mtk_ppe-support-vendor-warp-offload.patch`:
+
+- New `CONFIG_NET_MEDIATEK_PPE_WARP` plus `include/linux/mtk_ppe_wifi.h`, which carries `struct mtk_warp_rx_meta` (`u16 entry; u8 reason; u8 magic;`) and the `mtk_warp_rx_save()` / `mtk_warp_rx_writable()` helpers. `MTK_WARP_RX_MAGIC` is `0x78`, the same value the WED path uses for WED0.
+- `NET_MEDIATEK_SOC_WED` gains a prompt while keeping `default y if NET_MEDIATEK_SOC != n`. As a bare `def_bool` the symbol has no prompt, so kconfig silently ignores `# CONFIG_NET_MEDIATEK_SOC_WED is not set` and the new symbol can never be enabled; `make olddefconfig` on the merged fragment was used to confirm the fix.
+- `mtk_ppe_offload.c`: `mtk_flow_get_wdma_info()` also succeeds when only WARP is enabled, and in the WED branch the QDMA queue is derived from the conntrack mark when `qos_toggle == 1` (mirroring the non-WED path) instead of relying on a WED flow index.
+- `mtk_eth_soc.c`: `wifi_ppe0` is published with `rcu_assign_pointer()` (`mtk_wifi_ppe_set()`, cleared with an `synchronize_rcu()` on reset and remove), `mtk_ppe_wifi_rx_check()` validates the headroom tuple and reason before calling `mtk_ppe_check_skb()`, and remove cancels the reset monitor/pending work first. One deliberate divergence from upstream: the export is `EXPORT_SYMBOL` rather than `EXPORT_SYMBOL_GPL`, because this tree builds mt_wifi as a `Proprietary` module and modpost rejects GPL-only symbols from it (`GPL-incompatible module mt_wifi.ko uses GPL-only symbol 'mtk_ppe_wifi_rx_check'`).
+- `999-wed-07-mtk-wed-add-hwpath-wmm-support.patch` was re-derived: its `mtk_flow_get_wdma_info()` rewrite keeps the new two-line WED/WARP guard as context (hunk counts adjusted), otherwise it rejects after `999-ppe-46`.
+
+mt_wifi — `package/mtk/drivers/mt_wifi/patches-7673/072-ppe-warp.patch` (upstream `043`, applied to pristine `mt79xx_20250408-705eb4.tar.xz` plus the local series):
+
+- New `mt_wifi/include/warp_tx.h` with `client_tx_allowed()` / `client_fill_txinfo()`, shared by `warp_proxy.c` and the new `ndo_fill_forward_path` implementation in `rt_linux.c` (`mtwifi_fill_forward_path()`, gated on `WHNAT_SUPPORT && CONFIG_NET_MEDIATEK_PPE_WARP`).
+- `hif_pci.c` `gen_tuple()` reserves and clears the WARP headroom (`BUILD_BUG_ON(SKB_BUF_HEADROOM_RSV < sizeof(struct mtk_warp_rx_meta))`), `rt_profile.c` dispatches `mtk_ppe_wifi_rx_check()` for `RX_PPE_VALID` frames, and `cmm_data.c` retypes software A-MSDU subframes so they cannot reuse a stale FOE tuple.
+
+warp — `package/mtk/drivers/warp/patches/010-ppe-warp.patch` (upstream `002`, minus hunks already carried by local `008`/`009`/`099-1`):
+
+- `warp_entry.tx_state` (`WARP_DOWN` / `WARP_RINGS` / `WARP_TX_ACTIVE`) tracks ring/DMA/SER state, `warp_get_tx_wed_idx()` exports the safe WED index to the WiFi driver, and `wifi_rx_tuple_add()` is rerouted to `mtk_warp_rx_save()` under `CONFIG_NET_MEDIATEK_PPE_WARP` (the WED/FOE implementation stays in the `#else`).
+
+Config: `target/linux/mediatek/filogic/config-6.12` sets `CONFIG_NET_MEDIATEK_PPE_WARP=y` and `# CONFIG_NET_MEDIATEK_SOC_WED is not set`; the other subtargets keep WED as before (no package references the WED module).
+
+Verification: clean-tree ordered replay **1075/1075 patches, 0 rejects, 0 failed hunks** (the kernel series grew by one and `999-wed-07` was refreshed); mt_wifi `75/75` and warp `13/13` patches replay cleanly on pristine sources. `make -j6 target/linux/compile` on a fresh kernel tree exits 0 with `CONFIG_NET_MEDIATEK_PPE_WARP=y` in `include/config/auto.conf` and `mtk_ppe_wifi_rx_check` in `System.map`; `make -j6 package/mtk/drivers/{warp,mt_wifi}/compile` then builds `kmod-warp-6.12.123.20250408-r1.apk` / `kmod-mt_wifi-6.12.123.7.6.7.3-r1.apk` with 0 warnings, where `mtk_warp.ko` exports `warp_get_tx_wed_idx`/`wifi_rx_tuple_add` and `mt_wifi.ko` references `mtk_ppe_wifi_rx_check`/`warp_get_tx_wed_idx` as undefined symbols resolved by the kernel and the warp module. Real-hardware validation is still **not** claimed.
+
 ### Kernel: [6.12.122](https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.12.122)
 
 ```

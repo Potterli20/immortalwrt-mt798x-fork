@@ -50,7 +50,7 @@ diff --git a/drivers/net/ethernet/mediatek/mtk_ppe_offload.c b/drivers/net/ether
 index a4fc603..9b106e4 100644
 --- a/drivers/net/ethernet/mediatek/mtk_ppe_offload.c
 +++ b/drivers/net/ethernet/mediatek/mtk_ppe_offload.c
-@@ -103,31 +103,31 @@ mtk_flow_offload_mangle_eth(const struct flow_action_entry *act, void *eth)
+@@ -103,32 +103,32 @@ mtk_flow_offload_mangle_eth(const struct flow_action_entry *act, void *eth)
  static int
  mtk_flow_get_wdma_info(struct net_device *dev, const u8 *addr, struct mtk_wdma_info *info)
  {
@@ -65,7 +65,8 @@ index a4fc603..9b106e4 100644
  
 +	ctx.dev = dev;
 +
- 	if (!IS_ENABLED(CONFIG_NET_MEDIATEK_SOC_WED))
+ 	if (!IS_ENABLED(CONFIG_NET_MEDIATEK_SOC_WED) &&
+ 	    !IS_ENABLED(CONFIG_NET_MEDIATEK_PPE_WARP))
  		return -1;
  
 -	rcu_read_lock();
