@@ -1,0 +1,73 @@
+Subject: [PATCH] mt_wifi: require a running WPS session before skipping RSN validation
+
+A station that attaches a WPS IE is marked WSC capable and skips RSNIE
+validation in APBuildAssociation(). The BSS only had to have WPS
+enabled for that, so any station could associate to a WPA2 BSS without
+RSN negotiation by adding a WPS IE while no WPS session was running.
+
+Require bWscTrigger, which the driver sets when a PBC or PIN session
+starts and clears when WPS is stopped, disabled or times out.
+
+Also check the IE length before comparing the four byte WPS OUI. The
+parse loop only guarantees eid_ptr->Len bytes, so a shorter IE made the
+comparison read into the following IE and could mark a station WSC
+capable by accident.
+
+Bound the MBSSID index before dereferencing it, and keep the cfg80211
+override from marking a station WSC capable without a session.
+
+Ported from padavanonly's 031-security-limit-wps-enrollment.patch and
+adapted to 7.6.7.3 and to the association state handling of
+044-fix-ap-association-state-on-rejection.patch.
+
+Link: https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/commit/711843c0f6ef70ea97b22308b30405fa2bd21c18
+---
+--- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+@@ -1209,23 +1209,27 @@
+ 
+ #endif /* P2P_SUPPORT */
+ 
+-			if (NdisEqualMemory(eid_ptr->Octet, WPS_OUI, 4)) {
++			if (eid_ptr->Len >= 4 && NdisEqualMemory(eid_ptr->Octet, WPS_OUI, 4)) {
+ #ifdef WSC_AP_SUPPORT
+-				PWSC_CTRL wsc_ctrl =
+-					&pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl;
++				if (pEntry && pEntry->func_tb_idx < pAd->ApCfg.BssidNum) {
++					PWSC_CTRL wsc_ctrl =
++						&pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl;
+ 
+-				if (wsc_ctrl->WscConfMode == WSC_DISABLE)
+-					break;
++					if (wsc_ctrl->WscConfMode != WSC_DISABLE &&
++						wsc_ctrl->bWscTrigger
+ #ifdef WSC_V2_SUPPORT
+-				if (wsc_ctrl->WscV2Info.bWpsEnable ||
+-					!wsc_ctrl->WscV2Info.bEnableWpsV2)
++						&& (wsc_ctrl->WscV2Info.bWpsEnable ||
++							!wsc_ctrl->WscV2Info.bEnableWpsV2)
+ #endif /* WSC_V2_SUPPORT */
+-					ie_lists->bWscCapable = TRUE;
++					   )
++						ie_lists->bWscCapable = TRUE;
+ 
+ #ifdef RT_CFG80211_SUPPORT
+-				if (!pAd->CommonCfg.bcfg80211Disabled)
+-					ie_lists->bWscCapable = TRUE;
++					if (!pAd->CommonCfg.bcfg80211Disabled &&
++						wsc_ctrl->bWscTrigger)
++						ie_lists->bWscCapable = TRUE;
+ #endif
++				}
+ #endif /* WSC_AP_SUPPORT */
+ 				break;
+ 			}
+@@ -2155,7 +2159,8 @@
+ 
+ 		if ((ie_list->RSNIE_Len == 0) &&
+ 			(IS_AKM_WPA_CAPABILITY_Entry(wdev)) &&
+-			(wsc_ctrl->WscConfMode != WSC_DISABLE))
++			(wsc_ctrl->WscConfMode != WSC_DISABLE) &&
++			(wsc_ctrl->bWscTrigger))
+ 			pEntry->bWscCapable = TRUE;
+ 	}

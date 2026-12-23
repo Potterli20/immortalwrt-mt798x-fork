@@ -1,0 +1,49 @@
+Subject: [PATCH] mt_wifi: release the SAE instance when a client entry is deleted
+
+MacTableDeleteEntry() drops the station entry without releasing the SAE
+instance that belongs to it. Only the AP-side teardown path in ap.c
+released the instance, so every other deletion path left a live SAE
+instance behind, together with its retry timer, group operation and
+anti-clogging token.
+
+Release the instance from MacTableDeleteEntry() for client entries whose
+address still matches the deleted one.
+
+delete_saeinstance_entry() also matched on the peer address alone. An
+instance that was already released still carries the old peer address, so
+the loop could stop on a dead slot, and on a multi-BSS or DBDC radio a
+station associated with one BSS could tear down the SAE exchange of the
+same peer on another BSS. Require a live instance and, when the entry
+still has a wdev, the BSSID of that wdev.
+
+Ported from DOITfit's 034-fix-saenguine.patch.
+
+Link: https://github.com/DOITfit/immortalwrt-mt798x-6.6-padavanonly/commit/ea7d03b7e16368fb8334d7278706e3e76b8f192a
+---
+--- a/mt_wifi/embedded/mgmt/mgmt_entrytb.c
++++ b/mt_wifi/embedded/mgmt/mgmt_entrytb.c
+@@ -1907,6 +1907,11 @@
+ 	/*disconnect first*/
+ 	mac_entry_disconn_act(pAd, pEntry);
+ 
++#ifdef DOT11_SAE_SUPPORT
++	if (IS_ENTRY_CLIENT(pEntry) && MAC_ADDR_EQUAL(pEntry->Addr, pAddr))
++		delete_saeinstance_entry(&pAd->SaeCfg, pEntry);
++#endif /* DOT11_SAE_SUPPORT */
++
+ 	NdisAcquireSpinLock(&pAd->MacTabLock);
+ 
+ 	if (pEntry &&
+--- a/mt_wifi/embedded/security/sae.c
++++ b/mt_wifi/embedded/security/sae.c
+@@ -379,7 +379,9 @@
+ 
+ 	for (i = 0; i < wtbl_max_num; i++) {
+ 		pSaeIns = &pSaeCfg->sae_ins[i];
+-		if (NdisEqualMemory(pSaeIns->peer_mac, pEntry->Addr, MAC_ADDR_LEN)) {
++		if ((pSaeIns->valid == TRUE) &&
++			NdisEqualMemory(pSaeIns->peer_mac, pEntry->Addr, MAC_ADDR_LEN) &&
++			(!pEntry->wdev || NdisEqualMemory(pSaeIns->own_mac, pEntry->wdev->bssid, MAC_ADDR_LEN))) {
+ 			delete_sae_instance(pSaeIns);
+ 			break;
+ 		}

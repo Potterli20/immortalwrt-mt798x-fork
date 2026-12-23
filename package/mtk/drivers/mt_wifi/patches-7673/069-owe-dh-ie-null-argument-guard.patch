@@ -1,0 +1,36 @@
+Subject: [PATCH] mt_wifi: reject NULL arguments in build_owe_dh_ie()
+
+build_owe_dh_ie() takes the address of pentry->SecConfig.owe before any
+argument check, so a NULL entry or a NULL response buffer is dereferenced
+while the OWE DH element is built. Reject both before touching the entry.
+
+The existing group and public key validation stays in place; it is
+stricter than the upstream variant, which only checked for a NULL group
+or public key.
+
+Ported from DOITfit's 034-fix-saenguine.patch.
+
+Link: https://github.com/DOITfit/immortalwrt-mt798x-6.6-padavanonly/commit/ea7d03b7e16368fb8334d7278706e3e76b8f192a
+---
+--- a/mt_wifi/embedded/security/owe.c
++++ b/mt_wifi/embedded/security/owe.c
+@@ -360,7 +360,7 @@
+ 		  UCHAR *buf,
+ 		  UCHAR group)
+ {
+-	OWE_INFO *owe = &pentry->SecConfig.owe;
++	OWE_INFO *owe = NULL;
+ 
+ 	EC_GROUP_INFO *ec_group = NULL;
+ 	EC_GROUP_INFO_BI *ec_group_bi = NULL;
+@@ -373,6 +373,10 @@
+ 	UINT16 g = group;
+ 	UINT pub_buf_length = 0;
+ 
++	if (!pentry || !buf)
++		return 0;
++
++	owe = &pentry->SecConfig.owe;
+ 	ec_group = (EC_GROUP_INFO *)owe->group_info;
+ 	ec_group_bi = (EC_GROUP_INFO_BI *)owe->group_info_bi;
+ 

@@ -1,0 +1,29 @@
+Subject: [PATCH] mt_wifi: skip ACK/CTS timeout programming on disabled bands
+
+set_datcfg_ack_cts_timeout() walks every band and calls
+set_ack_timeout_mode_byband() for each timeout register. That helper
+already refuses the write when ack_cts_enable[band] is FALSE, so a band
+with the feature turned off produced one "CTS/ACK FEATURE is not enable"
+error plus one "DAT config band(N) ... Fail" error per timeout register
+on every interface init, while changing nothing in hardware.
+
+Skip those bands so the init path stays quiet and does not walk the
+register list for a feature that is disabled.
+
+Ported from DOITfit's 026-skip-ack-cts-when-disabled.patch, refreshed for
+the 7.6.7.3 timeout calculation.
+
+Link: https://github.com/DOITfit/immortalwrt-mt798x-6.6-padavanonly/commit/df46213118c965c439da8173558a8b3718ac5bdb
+---
+--- a/mt_wifi/embedded/common/cmm_cfg.c
++++ b/mt_wifi/embedded/common/cmm_cfg.c
+@@ -13627,6 +13627,9 @@
+ 	}
+ 
+ 	for (idx = 0; idx < DBDC_BAND_NUM; idx++) {
++		if (pAd->CommonCfg.ack_cts_enable[idx] == FALSE)
++			continue;
++
+ 		if (pAd->CommonCfg.distance[idx] > 0) {
+ 			value = pAd->CommonCfg.distance[idx];
+ 			value = (value / LIGHT_SPEED * 2) & MAX_ACK_TIMEOUT;
