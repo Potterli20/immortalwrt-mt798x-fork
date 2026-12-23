@@ -138,6 +138,29 @@ Deliberately not ported, each with a reason:
 
 Verification: `make package/{libs/uclient,libs/ustream-ssl,system/procd,network/services/dnsmasq,network/services/hostapd,network/config/wifi-scripts,base-files,network/utils/umbim,network/services/dropbear}/{clean,compile} V=s` all exit 0, with no `.rej` files in any of their build directories (log `.buildlogs/upstream-port-20261223.log`; `base-files` and `umbim` were re-run cleanly after a transient disk-full during packaging). No kernel patch or config change was involved, so the 6.12.123 replay baseline is untouched. Real-hardware validation is still **not** claimed.
 
+### chasey `25.12-dev-wifi7` follow-up ports (2026-12-23)
+
+Re-researched every tracked upstream plus four newly listed sources. The main branches are unchanged: ImmortalWrt `openwrt-25.12` = `8ad73ba681c` (already merged), chasey `25.12` = `7e9c221aed5a` (fully merged), MTK feeds `main` = `73cec6695fab`, padavanonly `c377f2a9263` / `9a6875de8cb`, Yuzhii `7eeb5d777f`, DOITfit `1052e6470b`; kernel 6.12.123 is still the latest 6.12.y stable. Newly examined: chasey's `25.12-dev-wifi7` (`c98177b34b3`), Yuzhii's `immortalwrt-mt798x-hanwckf` (default branch `openwrt-21.02`), `fanchmwrt/fanchmwrt` (`fanchmwrt-25.12.7`) and Yuzhii's `bl-mt798x-dhcpd` (master `1d9922ed`).
+
+Ported from `25.12-dev-wifi7` (generic pieces only):
+
+- `target/linux/mediatek/filogic/config-6.12`: `CONFIG_PHY_MTK_PCIE=y` (`029d868824f`). The tree already carries the mt7987 PCIe lane-mux provider (`999-phy-01-mediatek-phy-mtk-pcie-add-mt7987-pcie-lane-mux-support.patch`) and its `pcie-phy` dts node (`999-dts-15`), but the driver was disabled, so the provider never registered and PCIe probe deferred forever waiting for it.
+- `package/mtk/applications/mtk-smp/files/smp.sh`: synced to the wifi7 tip (net effect of `8457dff84e0` + `a21fdaab624`; the local file was byte-identical to chasey `25.12` beforehand). Adds `MT7990_whnat()` for mt7987/mt7988 (four RX rings, per-SoC USB IRQs), a third GMAC (`ethif3`), `dev00`/`dev01`/`dev02` l1dat zone naming with fallback to `dev1`…`dev3`, and the triple-core fix that moves RX ring3 / three-band Ethernet TX off the nonexistent CPU3.
+- `wifi-scripts`: `e076a0b80d3` (mask `up`/`pending`/`retry_setup_failed` when the radio is disabled), `a96564abc4d` (handler timeout 30 s → 120 s), `6aeb1b38dd5` (station pairwise/group cipher selection for GCMP-256 and CCMP-256), `7fbefade17c` (`sae_groups` schema + supplicant passthrough) and `e20772f9387` (omit WPA-PSK for WPA2-PSK with required MFP on `mtwifi`; WPA-PSK-SHA256 is still added by the `ieee80211w` branch).
+
+Evaluated and not ported:
+
+- `47d71fe6e90` selects `CONFIG_MEDIATEK_NETSYS_V3` and disables V2 globally for filogic. In `hnat.h` the two are compile-time alternatives (`#if defined(CONFIG_MEDIATEK_NETSYS_V3)` / `#elif defined(...V2)`), and this tree's seed devices are mt7981/mt7986, whose HNAT path is V2, so flipping the whole subtarget needs hardware validation on those SoCs first.
+- `977e46cf478` (mt7987 USB3 dts restore) is already present locally through the feed-imported `mt7987.dtsi` (`mediatek,u3p-dis-msk = <0x0>` plus the `tphyu3port0` PHY reference).
+- `84a67323387` (mt7987/mt7988a HNAT dts), `84d7880b0f5` (Tenda BE12 Pro), `f52f468fea4` (drop mt799x mt76 packages) and `047034bd5d1` (build the 2.5G PHY driver as a module) target mt7987/mt7988 or the mt_wifi7 setup, none of which are in the seed device set.
+- `8855f7b65e8` / `29d0d65f210` (mtwifi-cfg-ucode): the local ucode/schema lineage differs (`wpad.uc` absent; `dat-defs.json` and `wireless.iface.json` already diverged), so they need manual reconciliation rather than a patch apply.
+- warp BM ring shrink (`4cdae1f4568`, `25648e5d5fd`): different patch numbering and lineage from this tree's vendor-WARP series.
+- `hanwckf` default `openwrt-21.02`: its remaining commits touch `files-5.4` / `patches-5.4` only; the SAEnguine and iwinfo items are already covered.
+- `bl-mt798x-dhcpd`: standalone ATF/U-Boot builder (U-Boot 20250711, older than this tree's 2025.10) providing a failsafe web UI and DHCPD; its WMA301 v2.0 128/256 MiB NAND layouts are already represented by local dts variants. Not integrated into `package/boot/uboot-mediatek`.
+- `fanchmwrt`: fork-specific `package/fcm/*` stack; its generic commits are already in ImmortalWrt or rejected above (`151-net-bridge` keeps the 6.12 `n->ha` form).
+
+Verification: clean-tree ordered replay still **1075/1075 patches, 0 rejects** (no kernel patch changed). `make -j6 target/linux/compile` exits **0**; the regenerated kernel `.config` contains `CONFIG_PHY_MTK_PCIE=y`, `include/config/auto.conf` matches, and `drivers/phy/mediatek/phy-mtk-pcie.o` builds (log `.buildlogs/kernel-pcie-20261223.log`). `sh -n smp.sh` passes, the modified wifi-scripts schema is valid JSON, and `make package/mtk/applications/mtk-smp/{clean,compile}` / `make package/network/config/wifi-scripts/{clean,compile}` both exit 0 with no `.rej` (logs `.buildlogs/wifi7-followup-{smp,wifiscripts}-20261223.log`). Real-hardware validation is still **not** claimed.
+
 ### Kernel: [6.12.122](https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.12.122)
 
 ```
