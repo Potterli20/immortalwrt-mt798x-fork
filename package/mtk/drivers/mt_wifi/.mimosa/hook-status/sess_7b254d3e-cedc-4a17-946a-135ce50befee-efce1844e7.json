@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-12-23T06:38:11.367Z",
+  "sessionId": "sess_7b254d3e-cedc-4a17-946a-135ce50befee",
+  "event": "PostToolUse",
+  "toolName": "Write",
+  "file": "patches-7673/072-ppe-warp.patch",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 3,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}

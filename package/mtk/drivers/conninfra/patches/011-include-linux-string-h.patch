@@ -1,0 +1,16 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 15:35:00 +0800
+Subject: [PATCH] conninfra: include linux/string.h for strncpy
+
+7.3 no longer pulls in string.h implicitly, so strncpy() is implicitly
+declared (and mismatches the builtin).
+
+--- a/base/osal.c
++++ b/base/osal.c
+@@ -49,3 +49,4 @@
+ #endif /* CONFIG_MTD */
+ #include "osal.h"
++#include <linux/string.h>
+ 
+ int mt_eeprom_read_wifi(loff_t from, size_t len, unsigned char *buf);
+ 
