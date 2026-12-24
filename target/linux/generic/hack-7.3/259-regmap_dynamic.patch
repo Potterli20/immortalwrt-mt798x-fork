@@ -24,7 +24,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  	help
  	  Enable support for the Register Map (regmap) access API.
  
-@@ -32,62 +31,78 @@
+@@ -32,62 +31,77 @@
  	  normally enabled.
  
  config REGMAP_AC97
