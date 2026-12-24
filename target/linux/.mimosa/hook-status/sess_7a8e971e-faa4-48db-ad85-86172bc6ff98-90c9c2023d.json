@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-12-23T17:04:32.346Z",
+  "sessionId": "sess_7a8e971e-faa4-48db-ad85-86172bc6ff98",
+  "event": "PostToolUse",
+  "toolName": "Edit",
+  "file": "mediatek/Makefile",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 12,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}
