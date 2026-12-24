@@ -1,0 +1,21 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 13:30:00 +0800
+Subject: [PATCH] mt_wifi: adapt NAPI setup to 7.3 netif_napi_add()
+
+init_dummy_netdev() is gone and netif_napi_add() takes no weight argument
+anymore; attach the context to the adapter's net_device instead.
+
+--- a/mt_wifi/embedded/common/hif_pci.c
++++ b/mt_wifi/embedded/common/hif_pci.c
+@@ -6185,6 +6185,11 @@
+ 			hif_chip->schedule_task_ops = &tasklet_napi_schedule_ops;
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++			netif_napi_add(ad->net_dev, &task_group->rx_data_done_napi_task,
++					pci_rx_data_done_poll_func);
++#else
+ 			init_dummy_netdev(&task_group->napi_dev);
+ 			task_group->priv = (VOID *)hif_chip;
+ 			netif_napi_add(&task_group->napi_dev, &task_group->rx_data_done_napi_task, pci_rx_data_done_poll_func, NAPI_POLL_WEIGHT);
++#endif
+ 			ad->tr_ctl.napi = (VOID *)&task_group->rx_data_done_napi_task;
+ 			napi_enable(&task_group->rx_data_done_napi_task);
