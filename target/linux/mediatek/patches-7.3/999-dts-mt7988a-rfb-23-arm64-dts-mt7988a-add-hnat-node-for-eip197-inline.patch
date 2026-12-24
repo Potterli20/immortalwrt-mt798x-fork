@@ -1,0 +1,17 @@
+---
+[v1] arm64: dts: mt7988a: add hnat node for eip197 inline
+
+Wire the hnat node to the safexcel eip197 inline engine so the vendor
+HNAT stack can bind to it.
+---
+
+--- a/arch/arm64/boot/dts/mediatek/mt7988a.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt7988a.dtsi
+@@ -1416,6 +1416,7 @@
+ 			interrupt-names = "global", "ring0", "ring1", "ring2", "ring3";
+ 			status = "okay";
+ 			eth = <&eth>;
++			hnat = <&hnat>;
+ 		};
+ 	};
+ 
