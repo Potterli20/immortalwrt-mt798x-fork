@@ -1,0 +1,19 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 13:45:00 +0800
+Subject: [PATCH] mt_wifi: drop napi_reschedule() on 7.3
+
+napi_reschedule() is gone; napi_schedule() after napi_complete() has the
+same effect for this poll loop.
+
+--- a/mt_wifi/embedded/common/hif_pci.c
++++ b/mt_wifi/embedded/common/hif_pci.c
+@@ -4141,7 +4141,7 @@
+ 		napi_complete(napi);
+ 		RTMP_INT_LOCK(&pci_hif_chip->LockInterrupt, flags);
+ 		if ((pci_hif_chip->IntPending & int_mask) || need_re_schedule) {
+ 			RTMP_INT_UNLOCK(&pci_hif_chip->LockInterrupt, flags);
+-			napi_reschedule(napi);
++			napi_schedule(napi);
+ 		} else {
+ 			mt_int_enable(pAd, pci_hif_chip, int_mask);
+ 			RTMP_INT_UNLOCK(&pci_hif_chip->LockInterrupt, flags);
