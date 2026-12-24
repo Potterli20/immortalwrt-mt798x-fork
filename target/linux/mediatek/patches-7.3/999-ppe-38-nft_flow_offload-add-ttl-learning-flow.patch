@@ -175,10 +175,10 @@ Subject: [PATCH] netfilter: nft_flow_offload: add ttl learning flow
  #include <net/netfilter/nf_conntrack_core.h>
  #include <net/netfilter/nf_conntrack_extend.h>
  #include <net/netfilter/nf_flow_table.h>
-@@ -35,6 +36,19 @@ nft_flow_offload_dscp_init(struct flow_o
- 	}
+@@ -46,6 +46,19 @@ static void flow_offload_ct_tcp(struct nf_
+ 	spin_unlock_bh(&ct->lock);
  }
- 
+
 +static void
 +nft_flow_offload_ttl_init(struct flow_offload *flow, const struct nf_conn *ct,
 +			  enum ip_conntrack_dir dir)
@@ -192,8 +192,7 @@ Subject: [PATCH] netfilter: nft_flow_offload: add ttl learning flow
 +	}
 +}
 +
- static enum flow_offload_xmit_type nft_xmit_type(struct dst_entry *dst)
- {
+ static void nft_flow_offload_eval(const struct nft_expr *expr,
  	if (dst_xfrm(dst))
 @@ -544,11 +558,13 @@ static void nft_flow_offload_eval(const
  	enum ip_conntrack_dir dir;

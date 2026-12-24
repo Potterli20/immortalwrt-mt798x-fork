@@ -691,42 +691,42 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 +	PINCTRL_PIN_GROUP("pcie1_pcie_phy_i2c", mt7987_pcie_phy_i2c),
 +};
 +
-+static const char *const mt7987_audio_groups[] = {"i2s", "pcm",};
-+static const char *const mt7987_wdt_groups[] = {"watchdog",};
-+static const char *const mt7987_jtag_groups[] = {"jtag",};
-+static const char *const mt7987_uart_groups[] = {"uart0", "uart1_0",
++static const char *mt7987_audio[] = {"i2s", "pcm",};
++static const char *mt7987_wdt[] = {"watchdog",};
++static const char *mt7987_jtag[] = {"jtag",};
++static const char *mt7987_uart[] = {"uart0", "uart1_0",
 +						 "uart1_0_lite", "uart1_1",
 +						 "uart1_2", "uart2_0",
 +						 "uart2_1",};
-+static const char *const mt7987_pwm_groups[] = {"pwm0", "pwm1_0", "pwm1_1", "pwm2_0",
++static const char *mt7987_pwm[] = {"pwm0", "pwm1_0", "pwm1_1", "pwm2_0",
 +					       "pwm2_1",};
-+static const char *const mt7987_usb_groups[] = {"drv_vbus_p1", "drv_vbus",};
-+static const char *const mt7987_led_groups[] = {"2p5gbe_led0", "2p5gbe_led1_0",
++static const char *mt7987_usb[] = {"drv_vbus_p1", "drv_vbus",};
++static const char *mt7987_led[] = {"2p5gbe_led0", "2p5gbe_led1_0",
 +					       "2p5gbe_led1_1",};
-+static const char *const mt7987_ethernet_groups[] = {"2p5g_ext_mdc_mdio", "mdc_mdio",};
-+static const char *const mt7987_spi_groups[] = {"spi0", "spi0_wp_hold", "spi1",
++static const char *mt7987_ethernet[] = {"2p5g_ext_mdc_mdio", "mdc_mdio",};
++static const char *mt7987_spi[] = {"spi0", "spi0_wp_hold", "spi1",
 +						"spi1_1", "spi2", "spi2_wp_hold",};
-+static const char *const mt7987_flash_groups[] = {"emmc_45", "sd",};
-+static const char *const mt7987_i2c_groups[] = {"i2c0_0", "i2c0_1", "i2c0_2",};
-+static const char *const mt7987_pcie_groups[] = {"pcie_phy_i2c", "pcie0_pereset",
++static const char *mt7987_flash[] = {"emmc_45", "sd",};
++static const char *mt7987_i2c[] = {"i2c0_0", "i2c0_1", "i2c0_2",};
++static const char *mt7987_pcie[] = {"pcie_phy_i2c", "pcie0_pereset",
 +						 "pcie0_clkreq", "pcie0_wake",
 +						 "pcie1_pereset", "pcie1_clkreq",
 +						 "pcie1_wake",};
 +
 +
-+static const struct function_desc mt7987_functions[] = {
-+	{ {"audio", mt7987_audio_groups, ARRAY_SIZE(mt7987_audio_groups)}, NULL },
-+	{ {"wdt", mt7987_wdt_groups, ARRAY_SIZE(mt7987_wdt_groups)}, NULL },
-+	{ {"jtag", mt7987_jtag_groups, ARRAY_SIZE(mt7987_jtag_groups)}, NULL },
-+	{ {"uart", mt7987_uart_groups, ARRAY_SIZE(mt7987_uart_groups)}, NULL },
-+	{ {"pwm", mt7987_pwm_groups, ARRAY_SIZE(mt7987_pwm_groups)}, NULL },
-+	{ {"usb", mt7987_usb_groups, ARRAY_SIZE(mt7987_usb_groups)}, NULL },
-+	{ {"led", mt7987_led_groups, ARRAY_SIZE(mt7987_led_groups)}, NULL },
-+	{ {"eth", mt7987_ethernet_groups, ARRAY_SIZE(mt7987_ethernet_groups)}, NULL },
-+	{ {"spi", mt7987_spi_groups, ARRAY_SIZE(mt7987_spi_groups)}, NULL },
-+	{ {"flash", mt7987_flash_groups, ARRAY_SIZE(mt7987_flash_groups)}, NULL },
-+	{ {"i2c", mt7987_i2c_groups, ARRAY_SIZE(mt7987_i2c_groups)}, NULL },
-+	{ {"pcie", mt7987_pcie_groups, ARRAY_SIZE(mt7987_pcie_groups)}, NULL },
++static const struct pinfunction mt7987_functions[] = {
++	PINCTRL_PIN_FUNCTION("audio", mt7987_audio),
++	PINCTRL_PIN_FUNCTION("wdt", mt7987_wdt),
++	PINCTRL_PIN_FUNCTION("jtag", mt7987_jtag),
++	PINCTRL_PIN_FUNCTION("uart", mt7987_uart),
++	PINCTRL_PIN_FUNCTION("pwm", mt7987_pwm),
++	PINCTRL_PIN_FUNCTION("usb", mt7987_usb),
++	PINCTRL_PIN_FUNCTION("led", mt7987_led),
++	PINCTRL_PIN_FUNCTION("eth", mt7987_ethernet),
++	PINCTRL_PIN_FUNCTION("spi", mt7987_spi),
++	PINCTRL_PIN_FUNCTION("flash", mt7987_flash),
++	PINCTRL_PIN_FUNCTION("i2c", mt7987_i2c),
++	PINCTRL_PIN_FUNCTION("pcie", mt7987_pcie),
 +};
 +
 +static const struct mtk_eint_hw mt7987_eint_hw = {
