@@ -1,0 +1,27 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 14:30:00 +0800
+Subject: [PATCH] nvmem: layouts: include linux/hex.h for mac_pton/hex_to_bin
+
+In 7.3 mac_pton() and hex_to_bin() moved to <linux/hex.h>, which is no
+longer pulled in by <linux/etherdevice.h>.
+
+--- a/drivers/nvmem/layouts.c
++++ b/drivers/nvmem/layouts.c
+@@ -15,6 +15,7 @@
+ #include <linux/dma-mapping.h>
+ #include <linux/etherdevice.h>
+ #include <linux/if_ether.h>
++#include <linux/hex.h>
+ #include <linux/nvmem-consumer.h>
+ #include <linux/nvmem-provider.h>
+ #include <linux/of.h>
+--- a/drivers/nvmem/layouts/adtran.c
++++ b/drivers/nvmem/layouts/adtran.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: GPL-2.0
+ #include <linux/ctype.h>
+ #include <linux/etherdevice.h>
++#include <linux/hex.h>
+ #include <linux/nvmem-consumer.h>
+ #include <linux/nvmem-provider.h>
+ #include <linux/of.h>
