@@ -691,24 +691,24 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 +	PINCTRL_PIN_GROUP("pcie1_pcie_phy_i2c", mt7987_pcie_phy_i2c),
 +};
 +
-+static const char *mt7987_audio[] = {"i2s", "pcm",};
-+static const char *mt7987_wdt[] = {"watchdog",};
-+static const char *mt7987_jtag[] = {"jtag",};
-+static const char *mt7987_uart[] = {"uart0", "uart1_0",
++static const char *mt7987_audio_groups[] = {"i2s", "pcm",};
++static const char *mt7987_wdt_groups[] = {"watchdog",};
++static const char *mt7987_jtag_groups[] = {"jtag",};
++static const char *mt7987_uart_groups[] = {"uart0", "uart1_0",
 +						 "uart1_0_lite", "uart1_1",
 +						 "uart1_2", "uart2_0",
 +						 "uart2_1",};
-+static const char *mt7987_pwm[] = {"pwm0", "pwm1_0", "pwm1_1", "pwm2_0",
++static const char *mt7987_pwm_groups[] = {"pwm0", "pwm1_0", "pwm1_1", "pwm2_0",
 +					       "pwm2_1",};
-+static const char *mt7987_usb[] = {"drv_vbus_p1", "drv_vbus",};
-+static const char *mt7987_led[] = {"2p5gbe_led0", "2p5gbe_led1_0",
++static const char *mt7987_usb_groups[] = {"drv_vbus_p1", "drv_vbus",};
++static const char *mt7987_led_groups[] = {"2p5gbe_led0", "2p5gbe_led1_0",
 +					       "2p5gbe_led1_1",};
-+static const char *mt7987_ethernet[] = {"2p5g_ext_mdc_mdio", "mdc_mdio",};
-+static const char *mt7987_spi[] = {"spi0", "spi0_wp_hold", "spi1",
++static const char *mt7987_ethernet_groups[] = {"2p5g_ext_mdc_mdio", "mdc_mdio",};
++static const char *mt7987_spi_groups[] = {"spi0", "spi0_wp_hold", "spi1",
 +						"spi1_1", "spi2", "spi2_wp_hold",};
-+static const char *mt7987_flash[] = {"emmc_45", "sd",};
-+static const char *mt7987_i2c[] = {"i2c0_0", "i2c0_1", "i2c0_2",};
-+static const char *mt7987_pcie[] = {"pcie_phy_i2c", "pcie0_pereset",
++static const char *mt7987_flash_groups[] = {"emmc_45", "sd",};
++static const char *mt7987_i2c_groups[] = {"i2c0_0", "i2c0_1", "i2c0_2",};
++static const char *mt7987_pcie_groups[] = {"pcie_phy_i2c", "pcie0_pereset",
 +						 "pcie0_clkreq", "pcie0_wake",
 +						 "pcie1_pereset", "pcie1_clkreq",
 +						 "pcie1_wake",};
