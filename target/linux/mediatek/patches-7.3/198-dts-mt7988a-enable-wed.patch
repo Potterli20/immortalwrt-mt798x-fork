@@ -101,76 +101,64 @@ WiFi offloading.
  			#address-cells = <1>;
  			#size-cells = <0>;
  
-@@ -1147,6 +1218,72 @@
- 			};
+@@ -1011,6 +1011,60 @@
+ 			#size-cells = <1>;
+ 			ranges = <0 0x15400000 0 0x200000>;
  		};
- 
 +		wo_ccif0: syscon@151a5000 {
 +			compatible = "mediatek,mt7988-wo-ccif", "syscon";
 +			reg = <0 0x151a5000 0 0x1000>;
 +			interrupt-parent = <&gic>;
 +			interrupts = <GIC_SPI 211 IRQ_TYPE_LEVEL_HIGH>;
 +		};
-+
 +		wo_ccif1: syscon@152a5000 {
 +			compatible = "mediatek,mt7988-wo-ccif", "syscon";
 +			reg = <0 0x152a5000 0 0x1000>;
 +			interrupt-parent = <&gic>;
 +			interrupts = <GIC_SPI 212 IRQ_TYPE_LEVEL_HIGH>;
 +		};
-+
 +		wo_ccif2: syscon@153a5000 {
 +			compatible = "mediatek,mt7988-wo-ccif", "syscon";
 +			reg = <0 0x153a5000 0 0x1000>;
 +			interrupt-parent = <&gic>;
 +			interrupts = <GIC_SPI 213 IRQ_TYPE_LEVEL_HIGH>;
 +		};
-+
 +		wo_ilm0: syscon@151e0000 {
 +			compatible = "mediatek,mt7988-wo-ilm", "syscon";
 +			reg = <0 0x151e0000 0 0x8000>;
 +		};
-+
 +		wo_ilm1: syscon@152e0000 {
 +			compatible = "mediatek,mt7988-wo-ilm", "syscon";
 +			reg = <0 0x152e0000 0 0x8000>;
 +		};
-+
 +		wo_ilm2: syscon@153e0000 {
 +			compatible = "mediatek,mt7988-wo-ilm", "syscon";
 +			reg = <0 0x153e0000 0 0x8000>;
 +		};
-+
 +		wo_dlm0: syscon@151e8000 {
 +			compatible = "mediatek,mt7988-wo-dlm", "syscon";
 +			reg = <0 0x151e8000 0 0x2000>;
 +		};
-+
 +		wo_dlm1: syscon@152e8000 {
 +			compatible = "mediatek,mt7988-wo-dlm", "syscon";
 +			reg = <0 0x152e8000 0 0x2000>;
 +		};
-+
 +		wo_dlm2: syscon@153e8000 {
 +			compatible = "mediatek,mt7988-wo-dlm", "syscon";
 +			reg = <0 0x153e8000 0 0x2000>;
 +		};
-+
 +		wo_cpuboot0: syscon@15194000 {
 +			compatible = "mediatek,mt7988-wo-cpuboot", "syscon";
 +			reg = <0 0x15194000 0 0x1000>;
 +		};
-+
 +		wo_cpuboot1: syscon@15294000 {
 +			compatible = "mediatek,mt7988-wo-cpuboot", "syscon";
 +			reg = <0 0x15294000 0 0x1000>;
 +		};
-+
 +		wo_cpuboot2: syscon@15394000 {
 +			compatible = "mediatek,mt7988-wo-cpuboot", "syscon";
 +			reg = <0 0x15394000 0 0x1000>;
 +		};
-+
- 		crypto: crypto@15600000 {
- 			compatible = "inside-secure,safexcel-eip197b";
- 			reg = <0 0x15600000 0 0x180000>;
+ 	};
+ 
+ 	thermal-zones {
