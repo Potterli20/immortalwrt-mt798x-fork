@@ -1,0 +1,23 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 15:45:00 +0800
+Subject: [PATCH] linux-atm: build without ATM_GETADDR
+
+7.3 removed the ATM_GETADDR ioctl from the uapi headers, so the svctor
+debug utility no longer compiles. Keep it building and bail out at runtime.
+
+--- a/src/debug/svctor.c
++++ b/src/debug/svctor.c
+@@ -64,8 +64,13 @@
+     req.number = ITF;
+     req.arg = local;
+     req.length = sizeof(local);
++#ifdef ATM_GETADDR
+     if (ioctl(listen_fd,ATM_GETADDR,&req) < 0) {
+ 	perror("ioctl");
+ 	return 1;
+     }
++#else
++    fprintf(stderr,"ATM_GETADDR is not supported by this kernel\n");
++    return 1;
++#endif
+     if (!req.length) {
