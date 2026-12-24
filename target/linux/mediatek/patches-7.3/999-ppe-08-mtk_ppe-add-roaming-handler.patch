@@ -52,17 +52,13 @@ Link: https://github.com/cmonroe/target-mediatek/blob/smartrg-master/mediatek/pa
  #include <net/ip.h>
  #include <net/ip6_route.h>
  #include <net/netfilter/nf_flow_table.h>
-@@ -13,10 +14,24 @@
+@@ -13,6 +13,20 @@
  #include <net/netfilter/nf_conntrack_core.h>
  #include <net/netfilter/nf_conntrack_l4proto.h>
  #include <net/netfilter/nf_conntrack_tuple.h>
 +#if IS_ENABLED(CONFIG_NET_SWITCHDEV)
 +#include <net/switchdev.h>
 +#endif
- 
- static DEFINE_MUTEX(flowtable_lock);
- static LIST_HEAD(flowtables);
- 
 +#if IS_ENABLED(CONFIG_NET_SWITCHDEV)
 +static struct workqueue_struct *flow_mac_cleanup_wq;
 +
@@ -74,9 +70,9 @@ Link: https://github.com/cmonroe/target-mediatek/blob/smartrg-master/mediatek/pa
 +};
 +#endif
 +
- static void
- flow_offload_fill_dir(struct flow_offload *flow,
- 		      enum flow_offload_tuple_dir dir)
+ 
+ static DEFINE_MUTEX(flowtable_lock);
+ static LIST_HEAD(flowtables);
 @@ -372,6 +387,132 @@ void flow_offload_teardown_by_tuple(stru
  }
  EXPORT_SYMBOL_GPL(flow_offload_teardown_by_tuple);
