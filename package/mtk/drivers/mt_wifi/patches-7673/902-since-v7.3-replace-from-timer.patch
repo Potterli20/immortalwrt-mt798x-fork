@@ -1,0 +1,19 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 12:25:00 +0800
+Subject: [PATCH] mt_wifi: replace removed from_timer() with timer_container_of()
+
+7.3 renamed from_timer() to timer_container_of(); the vendor macro only
+needs the container lookup.
+
+--- a/mt_wifi/embedded/include/rtmp_timer.h
++++ b/mt_wifi/embedded/include/rtmp_timer.h
+@@ -154,8 +154,8 @@
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4,19,0))
+ #define BUILD_TIMER_FUNCTION(_func)										\
+ void rtmp_timer_##_func(struct timer_list *_timer)										\
+ {																			\
+-	PRALINK_TIMER_STRUCT	pTimer = from_timer(pTimer,_timer,TimerObj);				\
++	PRALINK_TIMER_STRUCT	pTimer = timer_container_of(pTimer,_timer,TimerObj);		\
+ 																			\
+ 	_func(NULL, (PVOID) pTimer->cookie, NULL, pTimer); 							\
+ 	if (_pTimer->Repeat)														\
