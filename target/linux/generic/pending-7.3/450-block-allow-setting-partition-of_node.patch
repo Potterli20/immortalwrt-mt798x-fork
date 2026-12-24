@@ -73,6 +73,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  #include <linux/ctype.h>
  #include <linux/vmalloc.h>
 +#include <linux/device.h>
++#include <linux/of.h>
  #include <linux/raid/detect.h>
  #include "check.h"
  
