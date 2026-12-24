@@ -1,0 +1,33 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 13:05:00 +0800
+Subject: [PATCH] mt_wifi: use timer_delete[_sync]() in 7.3
+
+del_timer() and del_timer_sync() were removed; the replacement returns the
+same "was pending" value for the sync variant.
+
+--- a/mt_wifi/os/linux/rt_linux.c
++++ b/mt_wifi/os/linux/rt_linux.c
+@@ -381,6 +381,10 @@
+ {
+ 	if (timer_pending(pTimer))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++		*pCancelled = timer_delete_sync(pTimer);
++#else
+ 		*pCancelled = del_timer_sync(pTimer);
++#endif
+ 	else
+ 		*pCancelled = TRUE;
+ }
+--- a/warp_driver/warp/warp_bm_v2.c
++++ b/warp_driver/warp/warp_bm_v2.c
+@@ -269,6 +269,10 @@
+ #ifdef WED_DYNAMIC_TXBM_SUPPORT
+ 	if (sw_conf->txbm.enable)
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++		timer_delete(&res->bm2high_monitor);
++#else
+ 		del_timer(&res->bm2high_monitor);
++#endif
+ 
+ 	list_for_each_safe(cur, next, &res->budget_head) {
+ 		struct wed_bm_group_info *grp = list_entry(cur, struct wed_bm_group_info, list);
