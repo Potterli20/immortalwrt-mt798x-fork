@@ -13,9 +13,10 @@ Signed-off-by: Alex Marginean <alexandru.marginean@nxp.com>
  drivers/net/phy/aquantia/aquantia_main.c | 27 +++++++++++++++++++++++++---
  1 file changed, 25 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/net/phy/aquantia/aquantia_main.c b/drivers/net/phy/aquantia/aquantia_main.c
 --- a/drivers/net/phy/aquantia/aquantia_main.c
 +++ b/drivers/net/phy/aquantia/aquantia_main.c
-@@ -119,6 +119,29 @@
+@@ -116,6 +116,29 @@
  #define AQR107_OP_IN_PROG_SLEEP		1000
  #define AQR107_OP_IN_PROG_TIMEOUT	100000
  
@@ -42,21 +43,21 @@ Signed-off-by: Alex Marginean <alexandru.marginean@nxp.com>
 +#define AQUANTIA_VND1_GSYSCFG_5G		3
 +#define AQUANTIA_VND1_GSYSCFG_10G		4
 +
- /* POR register for PHY reset */
- #define AQUANTIA_VND1_GLOBAL_POR		0x2681
- #define AQUANTIA_VND1_GLOBAL_POR_PHY_RESET	BIT(0)
-@@ -1405,7 +1428,7 @@
+ static int aqr107_get_sset_count(struct phy_device *phydev)
+ {
+ 	return AQR107_SGMII_STAT_SZ;
+@@ -1367,7 +1390,7 @@
+ 	.name		= "Aquantia AQR412",
  	.probe		= aqr107_probe,
- 	.remove		= aqr107_remove,
  	.config_init	= aqr_gen3_config_init,
 -	.config_aneg    = aqr_config_aneg,
 +	.config_aneg    = aqr_config_aneg_set_prot,
  	.config_intr	= aqr_config_intr,
  	.handle_interrupt = aqr_handle_interrupt,
  	.get_tunable    = aqr107_get_tunable,
-@@ -1432,7 +1455,7 @@
+@@ -1388,7 +1411,7 @@
+ 	.name		= "Aquantia AQR412C",
  	.probe		= aqr107_probe,
- 	.remove		= aqr107_remove,
  	.config_init	= aqr_gen3_config_init,
 -	.config_aneg    = aqr_config_aneg,
 +	.config_aneg    = aqr_config_aneg_set_prot,
