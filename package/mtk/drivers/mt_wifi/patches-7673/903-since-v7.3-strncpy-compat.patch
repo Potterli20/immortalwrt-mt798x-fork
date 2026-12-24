@@ -1,0 +1,32 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 12:35:00 +0800
+Subject: [PATCH] mt_wifi: provide strncpy() replacement for 7.3
+
+lib/string.c no longer implements strncpy(); keep the driver building with
+an equivalent bounded copy (NUL-terminated like the legacy helper).
+
+--- a/mt_wifi/embedded/include/rtmp_os.h
++++ b/mt_wifi/embedded/include/rtmp_os.h
+@@ -22,6 +22,22 @@
+ #ifndef __RTMP_OS_H__
+ #define __RTMP_OS_H__
+ 
++/* 7.3 removed strncpy() from the kernel. */
++static inline char *mtk_strncpy(char *dst, const char *src, size_t n)
++{
++	size_t len;
++
++	if (!n)
++		return dst;
++	len = strnlen(src, n - 1);
++	memcpy(dst, src, len);
++	dst[len] = '\0';
++	return dst;
++}
++#ifndef strncpy
++#define strncpy(d, s, n) mtk_strncpy((d), (s), (n))
++#endif
++
+ /* Driver Operators */
+ typedef int (*RTMP_PRINTK)(const char *ftm, ...);
+ typedef int (*RTMP_SNPRINTF)(char *, ULONG, const char *ftm, ...);
