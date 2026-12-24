@@ -71,7 +71,6 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  	select IRQ_DOMAIN
  
  config REGMAP_RAM
-+	select REGMAP
  	tristate
  
  config REGMAP_SOUNDWIRE
