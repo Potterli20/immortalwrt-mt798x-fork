@@ -1,0 +1,18 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 15:12:00 +0800
+Subject: [PATCH] lib: lzma: use ccflags-y instead of removed EXTRA_CFLAGS
+
+7.3 dropped EXTRA_CFLAGS, so the include paths from 530-jffs2_make_lzma_available
+were silently ignored and <string.h> could not be resolved.
+
+--- a/lib/lzma/Makefile
++++ b/lib/lzma/Makefile
+@@ -1,7 +1,7 @@
+ lzma_compress-objs := LzFind.o LzmaEnc.o
+ lzma_decompress-objs := LzmaDec.o
+ 
+ obj-$(CONFIG_LZMA_COMPRESS) += lzma_compress.o
+ obj-$(CONFIG_LZMA_DECOMPRESS) += lzma_decompress.o
+ 
+-EXTRA_CFLAGS += -Iinclude/linux -Iinclude/linux/lzma -include types.h
++ccflags-y += -Iinclude/linux -Iinclude/linux/lzma -include types.h
