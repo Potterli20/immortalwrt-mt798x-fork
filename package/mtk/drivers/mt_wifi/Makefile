@@ -341,13 +341,17 @@ define Build/Compile
 	# wlan_service does not include rtmp_os.h, so give its bounded copies the
 	# same treatment: strncpy() is gone in 7.3.
 	$(SED) 's/\bstrncpy(/strscpy(/g' $(PKG_BUILD_DIR)/wlan_service/agent/agent.c
+	# Keep the driver's Proprietary mode (it disables the rbus/platform-drv
+	# path, whose wbsys code never compiled against 7.3 anyway), but declare
+	# GPL: the module calls GPL-only preempt_schedule_notrace().
+	$(SED) 's/MODULE_LICENSE("Proprietary")/MODULE_LICENSE("GPL")/' \
+		$(PKG_BUILD_DIR)/mt_wifi/os/linux/rt_main_dev.c
 	+$(MAKE) $(PKG_JOBS) -C "$(LINUX_DIR)" \
 		$(KERNEL_MAKE_FLAGS) \
 		KCFLAGS="$(MT_WIFI_KCFLAGS)" \
 		M="$(PKG_BUILD_DIR)/mt_wifi_ap" \
 		LINUX_DIR="$(KERNEL_BUILD_DIR)" \
 		$(foreach c, $(PKG_KCONFIG),$(if $(CONFIG_MTK_$c),CONFIG_$(c)=$(CONFIG_MTK_$(c)))) \
-		CONFIG_PROPRIETARY_DRIVER=n \
 		modules
 endef
 
