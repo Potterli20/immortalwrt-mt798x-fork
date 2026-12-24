@@ -83,12 +83,12 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  	unsigned long flags;
 --- a/drivers/mtd/mtdcore.c
 +++ b/drivers/mtd/mtdcore.c
-@@ -34,6 +34,7 @@
- 
+@@ -35,5 +35,6 @@
  #include <linux/mtd/mtd.h>
  #include <linux/mtd/partitions.h>
+ #include <linux/mtd/concat.h>
 +#include <linux/mtd/blktrans.h>
- 
+
  #include "mtdcore.h"
  
 @@ -1125,6 +1126,8 @@ int mtd_device_parse_register(struct mtd

@@ -150,7 +150,7 @@ rbus_pa_lan_config(struct platform_device *pdev, unsigned int devfn, unsigned ch
 		return ret;
 	}
 
-	strncpy(state, "state_epa", sizeof("state_epa"));
+	strscpy(state, "state_epa", sizeof(state));
 
 	s = pinctrl_lookup_state(p, state);
 

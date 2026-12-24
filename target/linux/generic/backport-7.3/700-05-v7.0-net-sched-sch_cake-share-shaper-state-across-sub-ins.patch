@@ -47,16 +47,6 @@ Signed-off-by: Paolo Abeni <pabeni@redhat.com>
    -
      name: tc-cake-tin-stats-attrs
      attributes:
---- a/include/uapi/linux/pkt_sched.h
-+++ b/include/uapi/linux/pkt_sched.h
-@@ -1034,6 +1034,7 @@ enum {
- 	TCA_CAKE_STATS_DROP_NEXT_US,
- 	TCA_CAKE_STATS_P_DROP,
- 	TCA_CAKE_STATS_BLUE_TIMER_US,
-+	TCA_CAKE_STATS_ACTIVE_QUEUES,
- 	__TCA_CAKE_STATS_MAX
- };
- #define TCA_CAKE_STATS_MAX (__TCA_CAKE_STATS_MAX - 1)
 --- a/net/sched/sch_cake.c
 +++ b/net/sched/sch_cake.c
 @@ -202,6 +202,7 @@ struct cake_sched_config {
