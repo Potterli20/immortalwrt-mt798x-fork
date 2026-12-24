@@ -1,0 +1,29 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 15:40:00 +0800
+Subject: [PATCH] conninfra: stop using strncpy(), removed in 7.3
+
+lib/string.c no longer provides strncpy(); keep the original semantics
+(pad with NULs up to len) with memcpy()/memset().
+
+--- a/base/osal.c
++++ b/base/osal.c
+@@ -125,10 +125,18 @@
+ char *osal_strcpy(char *dst, const char *src)
+ {
+-	return strncpy(dst, src, strlen(src)+1);
++	strcpy(dst, src);
++	return dst;
+ }
+ 
+ char *osal_strncpy(char *dst, const char *src, unsigned int len)
+ {
+-	return strncpy(dst, src, len);
++	size_t slen = strlen(src);
++
++	if (slen >= len)
++		slen = len;
++	memcpy(dst, src, slen);
++	if (slen < len)
++		memset(dst + slen, 0, len - slen);
++	return dst;
+ }
