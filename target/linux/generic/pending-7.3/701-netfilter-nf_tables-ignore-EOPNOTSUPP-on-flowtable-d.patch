@@ -16,4 +16,17 @@ Fix it by not bailing out when the offload setup returns -EOPNOTSUPP
 
 Signed-off-by: Felix Fietkau <nbd@nbd.name>
 ---
+ net/netfilter/nf_tables_api.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
+--- a/net/netfilter/nf_tables_api.c
++++ b/net/netfilter/nf_tables_api.c
+@@ -9033,7 +9033,7 @@
+ 
+ 	err = flowtable->data.type->setup(&flowtable->data,
+ 					  ops->dev, FLOW_BLOCK_BIND);
+-	if (err < 0)
++	if (err < 0 && err != -EOPNOTSUPP)
+ 		return err;
+ 
+ 	err = nf_register_net_hook(net, ops);

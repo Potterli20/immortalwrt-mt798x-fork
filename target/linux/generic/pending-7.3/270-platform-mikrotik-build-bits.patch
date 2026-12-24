@@ -14,3 +14,23 @@ Signed-off-by: Thibaut VARÈNE <hacks@slashdirt.org>
  drivers/platform/Makefile | 1 +
  2 files changed, 3 insertions(+)
 
+--- a/drivers/platform/Kconfig
++++ b/drivers/platform/Kconfig
+@@ -19,6 +19,8 @@
+
+ source "drivers/platform/arm64/Kconfig"
+
++source "drivers/platform/mikrotik/Kconfig"
++
+ source "drivers/platform/raspberrypi/Kconfig"
+
+ source "drivers/platform/wmi/Kconfig"
+--- a/drivers/platform/Makefile
++++ b/drivers/platform/Makefile
+@@ -13,5 +13,6 @@
+ obj-$(CONFIG_CZNIC_PLATFORMS)	+= cznic/
+ obj-$(CONFIG_SURFACE_PLATFORMS)	+= surface/
+ obj-$(CONFIG_ARM64_PLATFORM_DEVICES)	+= arm64/
++obj-$(CONFIG_MIKROTIK)		+= mikrotik/
+ obj-$(CONFIG_BCM2835_VCHIQ)	+= raspberrypi/
+ obj-$(CONFIG_ACPI_WMI)		+= wmi/

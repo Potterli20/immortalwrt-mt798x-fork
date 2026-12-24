@@ -7,3 +7,36 @@ Add the UART_CAP_NMOD capability for UARTs which do not support the
 termios configuration, as needed for the Bluetooth UART of MediaTek
 SoCs.
 ---
+--- a/drivers/tty/serial/8250/8250.h	2026-12-24 22:54:26.472404888 +0800
++++ b/drivers/tty/serial/8250/8250.h	2026-12-24 22:54:26.493500298 +0800
+@@ -86,6 +86,7 @@
+ 					 * STOP PARITY EPAR SPAR WLEN5 WLEN6
+ 					 */
+ #define UART_CAP_NOTEMT	BIT(18)	/* UART without interrupt on TEMT available */
++#define UART_CAP_NMOD	BIT(19)	/* UART doesn't do termios */
+
+ #define UART_BUG_QUOT	BIT(0)	/* UART has buggy quot LSB */
+ #define UART_BUG_TXEN	BIT(1)	/* UART has buggy TX IIR status */
+--- a/drivers/tty/serial/8250/8250_port.c	2026-12-24 22:54:26.476385111 +0800
++++ b/drivers/tty/serial/8250/8250_port.c	2026-12-24 22:54:26.493843013 +0800
+@@ -268,7 +268,7 @@
+ 		.tx_loadsz	= 16,
+ 		.fcr		= UART_FCR_ENABLE_FIFO |
+ 				  UART_FCR_CLEAR_RCVR | UART_FCR_CLEAR_XMIT,
+-		.flags		= UART_CAP_FIFO,
++		.flags		= UART_CAP_FIFO | UART_CAP_NMOD,
+ 	},
+ 	[PORT_NPCM] = {
+ 		.name		= "Nuvoton 16550",
+@@ -2817,6 +2817,11 @@
+ 	unsigned int baud, quot, frac = 0;
+ 	u8 lcr;
+
++	if (up->capabilities & UART_CAP_NMOD) {
++		termios->c_cflag = 0;
++		return;
++	}
++
+ 	serial8250_set_mini(port, termios);
+ 	lcr = serial8250_compute_lcr(up, termios->c_cflag);
+ 	baud = serial8250_get_baud_rate(port, termios, old);

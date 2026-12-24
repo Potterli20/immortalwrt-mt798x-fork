@@ -5,14 +5,18 @@ Subject: [PATCH] lib: lzma: use ccflags-y instead of removed EXTRA_CFLAGS
 7.3 dropped EXTRA_CFLAGS, so the include paths from 530-jffs2_make_lzma_available
 were silently ignored and <string.h> could not be resolved.
 
---- a/lib/lzma/Makefile
+lib/lzma/Makefile itself was also missing: its creator
+530-jffs2_make_lzma_available was pruned as absorbed, but 7.3 has no lib/lzma
+directory at all, so recreate the file (from that patch's content) with the
+ccflags-y form in one step.
+
+--- /dev/null
 +++ b/lib/lzma/Makefile
-@@ -1,7 +1,7 @@
- lzma_compress-objs := LzFind.o LzmaEnc.o
- lzma_decompress-objs := LzmaDec.o
- 
- obj-$(CONFIG_LZMA_COMPRESS) += lzma_compress.o
- obj-$(CONFIG_LZMA_DECOMPRESS) += lzma_decompress.o
- 
--EXTRA_CFLAGS += -Iinclude/linux -Iinclude/linux/lzma -include types.h
+@@ -0,0 +1,7 @@
++lzma_compress-objs := LzFind.o LzmaEnc.o
++lzma_decompress-objs := LzmaDec.o
++
++obj-$(CONFIG_LZMA_COMPRESS) += lzma_compress.o
++obj-$(CONFIG_LZMA_DECOMPRESS) += lzma_decompress.o
++
 +ccflags-y += -Iinclude/linux -Iinclude/linux/lzma -include types.h

@@ -168,3 +168,113 @@ Christian Marangi (9):
  create mode 100644 drivers/nvmem/an8855-efuse.c
  create mode 100644 include/linux/mfd/airoha-an8855-mfd.h
 ---
+
+--- a/drivers/mfd/Kconfig	2026-12-24 23:02:41.301188030 +0800
++++ b/drivers/mfd/Kconfig	2026-12-24 23:02:41.343223351 +0800
+@@ -54,6 +54,16 @@
+ 	  using regmap_mmio accesses for ARM32 parts and SMC calls to
+ 	  EL3 for ARM64 parts.
+ 
++config MFD_AIROHA_AN8855
++	tristate "Airoha AN8855 Switch MFD"
++	select MFD_CORE
++	select MDIO_DEVICE
++	depends on NETDEVICES && OF
++	help
++	  Support for the Airoha AN8855 Switch MFD. This is a SoC Switch
++	  that provides various peripherals. Currently it provides a
++	  DSA switch and a NVMEM provider.
++
+ config MFD_ACT8945A
+ 	tristate "Active-semi ACT8945A"
+ 	select MFD_CORE
+--- a/drivers/mfd/Makefile	2026-12-24 23:02:41.305344391 +0800
++++ b/drivers/mfd/Makefile	2026-12-24 23:02:41.343414648 +0800
+@@ -9,6 +9,7 @@
+ obj-$(CONFIG_MFD_88PM805)	+= 88pm805.o 88pm80x.o
+ obj-$(CONFIG_MFD_88PM886_PMIC)	+= 88pm886.o
+ obj-$(CONFIG_MFD_ACT8945A)	+= act8945a.o
++obj-$(CONFIG_MFD_AIROHA_AN8855)	+= airoha-an8855.o
+ obj-$(CONFIG_MFD_SM501)		+= sm501.o
+ obj-$(CONFIG_ARCH_BCM2835)	+= bcm2835-pm.o
+ obj-$(CONFIG_MFD_BCM590XX)	+= bcm590xx.o
+--- a/drivers/net/dsa/Kconfig	2026-12-24 23:02:41.309687229 +0800
++++ b/drivers/net/dsa/Kconfig	2026-12-24 23:02:41.343491683 +0800
+@@ -24,6 +24,15 @@
+ 	  This enables support for a fake mock-up switch chip which
+ 	  exercises the DSA APIs.
+ 
++config NET_DSA_AN8855
++	tristate "Airoha AN8855 Ethernet switch support"
++	depends on MFD_AIROHA_AN8855
++	depends on NET_DSA
++	select NET_DSA_TAG_MTK
++	help
++	  This enables support for the Airoha AN8855 Ethernet switch
++	  chip.
++
+ source "drivers/net/dsa/hirschmann/Kconfig"
+ 
+ source "drivers/net/dsa/lantiq/Kconfig"
+--- a/drivers/net/dsa/Makefile	2026-12-24 23:02:41.313806295 +0800
++++ b/drivers/net/dsa/Makefile	2026-12-24 23:02:41.343552516 +0800
+@@ -3,6 +3,7 @@
+ bcm-sf2-objs			:= bcm_sf2.o bcm_sf2_cfp.o
+ obj-$(CONFIG_NET_DSA_LOOP)	+= dsa_loop.o
+ obj-$(CONFIG_NET_DSA_KS8995) 	+= ks8995.o
++obj-$(CONFIG_NET_DSA_AN8855)	+= an8855.o
+ obj-$(CONFIG_NET_DSA_MT7530)	+= mt7530-dsa.o
+ mt7530-dsa-objs			:= mt7530.o mt7530_nl.o
+ obj-$(CONFIG_NET_DSA_MT7530_MDIO) += mt7530-mdio.o
+--- a/drivers/net/mdio/Kconfig	2026-12-24 23:02:41.316828214 +0800
++++ b/drivers/net/mdio/Kconfig	2026-12-24 23:02:41.343633672 +0800
+@@ -44,6 +44,15 @@
+ 	  This module provides a driver for the MDIO busses found in the
+ 	  APM X-Gene SoC's.
+ 
++config MDIO_AN8855
++	tristate "Airoha AN8855 Switch MDIO bus controller"
++	depends on MFD_AIROHA_AN8855
++	depends on OF_MDIO
++	help
++	  This module provides a driver for the Airoha AN8855 Switch
++	  that requires a MDIO passtrough as switch address is shared
++	  with the internal PHYs and requires additional page handling.
++
+ config MDIO_ASPEED
+ 	tristate "ASPEED MDIO bus controller"
+ 	depends on ARCH_ASPEED || COMPILE_TEST
+--- a/drivers/net/mdio/Makefile	2026-12-24 23:02:41.320799563 +0800
++++ b/drivers/net/mdio/Makefile	2026-12-24 23:02:41.343697577 +0800
+@@ -7,6 +7,7 @@
+ 
+ obj-$(CONFIG_MDIO_AIROHA)		+= mdio-airoha.o
+ obj-$(CONFIG_MDIO_ASPEED)		+= mdio-aspeed.o
++obj-$(CONFIG_MDIO_AN8855)		+= mdio-an8855.o
+ obj-$(CONFIG_MDIO_BCM_IPROC)		+= mdio-bcm-iproc.o
+ obj-$(CONFIG_MDIO_BCM_UNIMAC)		+= mdio-bcm-unimac.o
+ obj-$(CONFIG_MDIO_BITBANG)		+= mdio-bitbang.o
+--- a/drivers/net/phy/Kconfig	2026-12-24 23:02:41.324148412 +0800
++++ b/drivers/net/phy/Kconfig	2026-12-24 23:02:41.343778175 +0800
+@@ -186,6 +186,11 @@
+ 	help
+ 	  Airoha Ethernet PHY common library
+ 
++config AIR_AN8855_PHY
++	tristate "Airoha AN8855 Internal Gigabit PHY"
++	help
++	  Currently supports the internal Airoha AN8855 Switch PHY.
++
+ config AMD_PHY
+ 	tristate "AMD and Altima PHYs"
+ 	help
+--- a/drivers/net/phy/Makefile	2026-12-24 23:02:41.327490906 +0800
++++ b/drivers/net/phy/Makefile	2026-12-24 23:02:41.343846340 +0800
+@@ -49,6 +49,7 @@
+ obj-$(CONFIG_AIR_AN8801_PHY)	+= air_an8801.o
+ obj-$(CONFIG_AIR_EN8811H_PHY)   += air_en8811h.o
+ obj-$(CONFIG_AIR_NET_PHYLIB)	+= air_phy_lib.o
++obj-$(CONFIG_AIR_AN8855_PHY)		+= air_an8855.o
+ obj-$(CONFIG_AMD_PHY)		+= amd.o
+ obj-$(CONFIG_AMCC_QT2025_PHY)	+= qt2025.o
+ obj-$(CONFIG_AQUANTIA_PHY)	+= aquantia/

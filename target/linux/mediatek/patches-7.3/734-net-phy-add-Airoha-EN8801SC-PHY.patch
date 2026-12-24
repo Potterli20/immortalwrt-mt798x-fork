@@ -12,3 +12,27 @@ Signed-off-by: Robert Marko <robert.marko@sartura.hr>
  drivers/net/phy/Makefile | 1 +
  2 files changed, 6 insertions(+)
 
+--- a/drivers/net/phy/Kconfig	2026-12-24 22:55:54.341375102 +0800
++++ b/drivers/net/phy/Kconfig	2026-12-24 22:55:54.359807226 +0800
+@@ -174,6 +174,11 @@
+ 	help
+ 	  Currently supports the Airoha AN8801R PHY.
+ 
++config AIROHA_EN8801SC_PHY
++	tristate "Airoha EN8801SC Gigabit PHY"
++	help
++	  Currently supports the Airoha EN8801SC PHY.
++
+ config AIR_EN8811H_PHY
+ 	tristate "Airoha EN8811H 2.5 Gigabit PHY"
+ 	select AIR_NET_PHYLIB
+--- a/drivers/net/phy/Makefile	2026-12-24 22:55:54.344809300 +0800
++++ b/drivers/net/phy/Makefile	2026-12-24 22:55:54.359889640 +0800
+@@ -47,6 +47,7 @@
+ obj-$(CONFIG_AIROHA_AN8801_PHY)	+= an8801.o
+ obj-$(CONFIG_ADIN1140_PHY)	+= adin1140-phy.o
+ obj-$(CONFIG_AIR_AN8801_PHY)	+= air_an8801.o
++obj-$(CONFIG_AIROHA_EN8801SC_PHY)   += en8801sc.o
+ obj-$(CONFIG_AIR_EN8811H_PHY)   += air_en8811h.o
+ obj-$(CONFIG_AIR_NET_PHYLIB)	+= air_phy_lib.o
+ obj-$(CONFIG_AMD_PHY)		+= amd.o
