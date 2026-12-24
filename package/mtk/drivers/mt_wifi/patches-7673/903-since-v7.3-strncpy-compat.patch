@@ -12,9 +12,9 @@ an equivalent bounded copy (NUL-terminated like the legacy helper).
  #define __RTMP_OS_H__
  
 +/* 7.3 removed strncpy() from the kernel. */
-+static inline char *mtk_strncpy(char *dst, const char *src, size_t n)
++static inline char *mtk_strncpy(char *dst, const char *src, unsigned long n)
 +{
-+	size_t len;
++	unsigned long len;
 +
 +	if (!n)
 +		return dst;
