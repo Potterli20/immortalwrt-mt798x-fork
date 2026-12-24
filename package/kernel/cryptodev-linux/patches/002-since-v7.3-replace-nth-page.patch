@@ -1,0 +1,16 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 12:05:00 +0800
+Subject: [PATCH] cryptodev: replace removed nth_page() helper
+
+7.3 dropped nth_page(); for the compound-page case used here it was just
+pointer arithmetic on the page pointer.
+
+--- a/util.c
++++ b/util.c
+@@ -46,5 +46,5 @@
+ 	if (sg->offset >= PAGE_SIZE) {
+ 		struct page *page =
+-			nth_page(sg_page(sg), sg->offset / PAGE_SIZE);
++			sg_page(sg) + sg->offset / PAGE_SIZE;
+ 		sg_set_page(sg, page, sg->length, sg->offset % PAGE_SIZE);
+ 	}
