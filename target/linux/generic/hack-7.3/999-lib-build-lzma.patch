@@ -1,0 +1,17 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 15:00:00 +0800
+Subject: [PATCH] lib: build the jffs2 LZMA implementation
+
+530-jffs2_make_lzma_available adds lib/lzma/ and its Kconfig symbols, but its
+Makefile hunk no longer applies to 7.3; add the directory here.
+
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -168,5 +168,7 @@
+ obj-$(CONFIG_ZSTD_COMPRESS) += zstd/
+ obj-$(CONFIG_ZSTD_DECOMPRESS) += zstd/
+ obj-$(CONFIG_XZ_DEC) += xz/
++obj-$(CONFIG_LZMA_COMPRESS) += lzma/
++obj-$(CONFIG_LZMA_DECOMPRESS) += lzma/
+ 
+ obj-$(CONFIG_FIRMWARE_TABLE) += fw_table.o
