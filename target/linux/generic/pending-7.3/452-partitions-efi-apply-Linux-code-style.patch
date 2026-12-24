@@ -30,7 +30,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  /**
   * efi_crc32() - EFI version of crc32 function
   * @buf: buffer to calculate crc32 of
-@@ -116,8 +114,7 @@ __setup("gpt", force_gpt_fn);
+@@ -116,8 +114,7 @@
   * Note, the EFI Specification, v1.02, has a reference to
   * Dr. Dobbs Journal, May 1994 (actually it's in May 1992).
   */
@@ -40,7 +40,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  {
  	return (crc32(~0L, buf, len) ^ ~0L);
  }
-@@ -134,7 +131,8 @@ efi_crc32(const void *buf, unsigned long
+@@ -134,7 +131,8 @@
  static u64 last_lba(struct gendisk *disk)
  {
  	return div_u64(bdev_nr_bytes(disk->part0),
@@ -50,7 +50,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  }
  
  static inline int pmbr_part_valid(gpt_mbr_record *part)
-@@ -195,7 +193,7 @@ static int is_pmbr_valid(legacy_mbr *mbr
+@@ -195,7 +193,7 @@
  check_hybrid:
  	for (i = 0; i < 4; i++)
  		if ((mbr->partition_record[i].os_type !=
@@ -59,23 +59,22 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		    (mbr->partition_record[i].os_type != 0x00))
  			ret = GPT_MBR_HYBRID;
  
-@@ -213,10 +211,11 @@ check_hybrid:
+@@ -213,9 +211,11 @@
  	 */
  	if (ret == GPT_MBR_PROTECTIVE) {
  		sz = le32_to_cpu(mbr->partition_record[part].size_in_lba);
 -		if (sz != (uint32_t) total_sectors - 1 && sz != 0xFFFFFFFF)
 -			pr_debug("GPT: mbr size in lba (%u) different than whole disk (%u).\n",
--				 sz, min_t(uint32_t,
--					   total_sectors - 1, 0xFFFFFFFF));
+-				 sz, (uint32_t)min(total_sectors - 1, 0xFFFFFFFF));
 +		if (sz != (uint32_t)total_sectors - 1 && sz != 0xFFFFFFFF)
 +			pr_debug(
 +				"GPT: mbr size in lba (%u) different than whole disk (%u).\n",
 +				sz,
-+				min_t(uint32_t, total_sectors - 1, 0xFFFFFFFF));
++				(uint32_t)min(total_sectors - 1, 0xFFFFFFFF));
  	}
  done:
  	return ret;
-@@ -232,15 +231,14 @@ done:
+@@ -231,15 +231,14 @@
   * Description: Reads @count bytes from @state->disk into @buffer.
   * Returns number of bytes read on success, 0 on error.
   */
@@ -95,7 +94,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  
  	while (count) {
  		int copied = 512;
-@@ -253,7 +251,7 @@ static size_t read_lba(struct parsed_par
+@@ -252,7 +251,7 @@
  		memcpy(buffer, data, copied);
  		put_dev_sector(sect);
  		buffer += copied;
@@ -104,7 +103,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		count -= copied;
  	}
  	return totalreadcount;
-@@ -278,17 +276,17 @@ static gpt_entry *alloc_read_gpt_entries
+@@ -277,17 +276,17 @@
  		return NULL;
  
  	count = (size_t)le32_to_cpu(gpt->num_partition_entries) *
@@ -126,7 +125,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		return NULL;
  	}
  	return pte;
-@@ -313,9 +311,9 @@ static gpt_header *alloc_read_gpt_header
+@@ -312,9 +311,9 @@
  	if (!gpt)
  		return NULL;
  
@@ -138,7 +137,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		return NULL;
  	}
  
-@@ -354,8 +352,9 @@ static int is_gpt_valid(struct parsed_pa
+@@ -353,8 +352,9 @@
  
  	/* Check the GUID Partition Table header size is too big */
  	if (le32_to_cpu((*gpt)->header_size) >
@@ -150,7 +149,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  			le32_to_cpu((*gpt)->header_size),
  			queue_logical_block_size(state->disk->queue));
  		goto fail;
-@@ -363,16 +362,17 @@ static int is_gpt_valid(struct parsed_pa
+@@ -362,16 +362,17 @@
  
  	/* Check the GUID Partition Table header size is too small */
  	if (le32_to_cpu((*gpt)->header_size) < sizeof(gpt_header)) {
@@ -172,7 +171,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  
  	if (crc != origcrc) {
  		pr_debug("GUID Partition Table Header CRC is wrong: %x != %x\n",
-@@ -396,20 +396,25 @@ static int is_gpt_valid(struct parsed_pa
+@@ -395,20 +396,25 @@
  	lastlba = last_lba(state->disk);
  	if (le64_to_cpu((*gpt)->first_usable_lba) > lastlba) {
  		pr_debug("GPT: first_usable_lba incorrect: %lld > %lld\n",
@@ -203,7 +202,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		goto fail;
  	}
  	/* Check that sizeof_partition_entry has the correct value */
-@@ -420,10 +425,11 @@ static int is_gpt_valid(struct parsed_pa
+@@ -419,10 +425,11 @@
  
  	/* Sanity check partition table size */
  	pt_size = (u64)le32_to_cpu((*gpt)->num_partition_entries) *
@@ -218,7 +217,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		goto fail;
  	}
  
-@@ -431,7 +437,7 @@ static int is_gpt_valid(struct parsed_pa
+@@ -430,7 +437,7 @@
  		goto fail;
  
  	/* Check the GUID Partition Entry Array CRC */
@@ -227,7 +226,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  
  	if (crc != le32_to_cpu((*gpt)->partition_entry_array_crc32)) {
  		pr_debug("GUID Partition Entry Array CRC check failed.\n");
-@@ -441,10 +447,10 @@ static int is_gpt_valid(struct parsed_pa
+@@ -440,10 +447,10 @@
  	/* We're done, all's well */
  	return 1;
  
@@ -240,7 +239,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  	kfree(*gpt);
  	*gpt = NULL;
  	return 0;
-@@ -457,13 +463,12 @@ static int is_gpt_valid(struct parsed_pa
+@@ -456,13 +463,12 @@
   *
   * Description: returns 1 if valid,  0 on error.
   */
@@ -257,7 +256,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		return 0;
  	return 1;
  }
-@@ -478,8 +483,7 @@ is_pte_valid(const gpt_entry *pte, const
+@@ -477,8 +483,7 @@
   * and prints warnings on discrepancies.
   * 
   */
@@ -267,7 +266,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  {
  	int error_found = 0;
  	if (!pgpt || !agpt)
-@@ -487,31 +491,32 @@ compare_gpts(gpt_header *pgpt, gpt_heade
+@@ -486,31 +491,32 @@
  	if (le64_to_cpu(pgpt->my_lba) != le64_to_cpu(agpt->alternate_lba)) {
  		pr_warn("GPT:Primary header LBA != Alt. header alternate_lba\n");
  		pr_warn("GPT:%lld != %lld\n",
@@ -310,7 +309,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		error_found++;
  	}
  	if (efi_guidcmp(pgpt->disk_guid, agpt->disk_guid)) {
-@@ -519,27 +524,27 @@ compare_gpts(gpt_header *pgpt, gpt_heade
+@@ -518,27 +524,27 @@
  		error_found++;
  	}
  	if (le32_to_cpu(pgpt->num_partition_entries) !=
@@ -350,16 +349,16 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		error_found++;
  	}
  	if (le64_to_cpu(pgpt->alternate_lba) != lastlba) {
-@@ -595,7 +600,7 @@ static int find_valid_gpt(struct parsed_
+@@ -594,7 +600,7 @@
  		return 0;
  
  	lastlba = last_lba(state->disk);
 -        if (!force_gpt) {
 +	if (!force_gpt) {
  		/* This will be added to the EFI Spec. per Intel after v1.02. */
- 		legacymbr = kzalloc(sizeof(*legacymbr), GFP_KERNEL);
+ 		legacymbr = kzalloc_obj(*legacymbr);
  		if (!legacymbr)
-@@ -609,18 +614,17 @@ static int find_valid_gpt(struct parsed_
+@@ -608,18 +614,17 @@
  			goto fail;
  
  		pr_debug("Device has a %s MBR\n",
@@ -387,7 +386,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  
  	if (!good_agpt && force_gpt && fops->alternative_gpt_sector) {
  		sector_t agpt_sector;
-@@ -628,43 +632,42 @@ static int find_valid_gpt(struct parsed_
+@@ -627,43 +632,42 @@
  
  		err = fops->alternative_gpt_sector(disk, &agpt_sector);
  		if (!err)
@@ -462,7 +461,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  }
  
  /**
-@@ -726,7 +729,9 @@ int efi_partition(struct parsed_partitio
+@@ -725,7 +729,9 @@
  
  	pr_debug("GUID Partition Table is valid!  Yea!\n");
  
@@ -473,7 +472,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  		struct partition_meta_info *info;
  		unsigned label_max;
  		u64 start = le64_to_cpu(ptes[i].starting_lba);
-@@ -736,10 +741,11 @@ int efi_partition(struct parsed_partitio
+@@ -735,10 +741,11 @@
  		if (!is_pte_valid(&ptes[i], last_lba(state->disk)))
  			continue;
  
@@ -487,7 +486,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  			state->parts[i + 1].flags = ADDPART_FLAG_RAID;
  
  		info = &state->parts[i + 1].info;
-@@ -748,7 +754,8 @@ int efi_partition(struct parsed_partitio
+@@ -747,7 +754,8 @@
  		/* Naively convert UTF16-LE to 7 bits. */
  		label_max = min(ARRAY_SIZE(info->volname) - 1,
  				ARRAY_SIZE(ptes[i].partition_name));
