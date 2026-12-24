@@ -612,7 +612,8 @@ define KernelPackage/phy-air_an8811hb
 	CONFIG_AIR_AN8811HB_PHY \
 	CONFIG_AIR_AN8811HB_PHY_DEBUGFS=y
   FILES:= \
-	$(LINUX_DIR)/drivers/net/phy/air_an8811hb.ko
+	$(LINUX_DIR)/drivers/net/phy/air_an8811hb.ko \
+	$(LINUX_DIR)/drivers/net/phy/air_phy_lib.ko
   AUTOLOAD:=$(call AutoLoad,20,air_an8811hb,1)
 endef
 
@@ -628,7 +629,8 @@ define KernelPackage/phy-airoha-en8811h
   DEPENDS:=+airoha-en8811h-firmware +kmod-libphy
   KCONFIG:=CONFIG_AIR_EN8811H_PHY
   FILES:= \
-   $(LINUX_DIR)/drivers/net/phy/air_en8811h.ko
+   $(LINUX_DIR)/drivers/net/phy/air_en8811h.ko \
+   $(LINUX_DIR)/drivers/net/phy/air_phy_lib.ko
   AUTOLOAD:=$(call AutoLoad,18,air_en8811h,1)
 endef
 
