@@ -1,0 +1,25 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 12:50:00 +0800
+Subject: [PATCH] mt_wifi: handle page_frag_cache without ->va in hif_pci
+
+--- a/mt_wifi/embedded/common/hif_pci.c
++++ b/mt_wifi/embedded/common/hif_pci.c
+@@ -4972,13 +4972,18 @@
+ #if LINUX_VERSION_CODE > KERNEL_VERSION(4, 3, 0)
+ 		if (rx_ring->buf_type == DYNAMIC_PAGE_ALLOC) {
+ 
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++			if (rx_ring->rx_page.encoded_page)
++				page_frag_cache_drain(&rx_ring->rx_page);
++#else
+ 			if (rx_ring->rx_page.va) {
+ 				struct page *page;
+ 
+ 				page = virt_to_page(rx_ring->rx_page.va);
+ 				rx_page_frag_cache_drain(page, rx_ring->rx_page.pagecnt_bias);
+ 				NdisZeroMemory(&rx_ring->rx_page, sizeof(rx_ring->rx_page));
+ 			}
++#endif
+ 		}
+ #endif
+ 

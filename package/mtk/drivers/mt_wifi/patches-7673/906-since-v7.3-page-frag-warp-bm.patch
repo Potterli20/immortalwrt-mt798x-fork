@@ -1,0 +1,38 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 11:45:00 +0800
+Subject: [PATCH] warp: handle page_frag_cache without ->va in 7.3
+
+--- a/warp_driver/warp/warp_bm_v2.c
++++ b/warp_driver/warp/warp_bm_v2.c
+@@ -973,10 +973,15 @@
+ 	for (i = 0; i < 2; i++) {
++#if (KERNEL_VERSION(7, 3, 0) <= LINUX_VERSION_CODE)
++		if (res->rx_page[i].encoded_page)
++			page_frag_cache_drain(&res->rx_page[i]);
++#else
+ 		if (res->rx_page[i].va) {
+ 			struct page *page;
+ 			page = virt_to_page(res->rx_page[i].va);
+ 			rx_bm_page_frag_cache_drain(page, res->rx_page[i].pagecnt_bias);
+ 			memset(&res->rx_page[i], 0, sizeof(res->rx_page[i]));
+ 		}
++#endif
+ 	}
+ 
+ 	vfree(ring->cell);
+@@ -1728,10 +1733,15 @@
+ 			}
+ 
+ 			for (i = 0; i < 2; i++) {
++#if (KERNEL_VERSION(7, 3, 0) <= LINUX_VERSION_CODE)
++				if (res->rx_page[i].encoded_page)
++					page_frag_cache_drain(&res->rx_page[i]);
++#else
+ 				if (res->rx_page[i].va) {
+ 					struct page *page;
+ 					page = virt_to_page(res->rx_page[i].va);
+ 					rx_bm_page_frag_cache_drain(page, res->rx_page[i].pagecnt_bias);
+ 					memset(&res->rx_page[i], 0, sizeof(res->rx_page[i]));
+ 				}
++#endif
+ 			}

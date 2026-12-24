@@ -1,0 +1,43 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 11:30:00 +0800
+Subject: [PATCH] warp: handle page_frag_cache without ->va in 7.3
+
+7.3 replaced the explicit virtual address in struct page_frag_cache with an
+encoded_page and provides page_frag_cache_drain() to release it.
+
+--- a/warp_driver/warp/mcu/warp_wo.c
++++ b/warp_driver/warp/mcu/warp_wo.c
+@@ -316,25 +316,35 @@
+ 
++#if (KERNEL_VERSION(7, 3, 0) <= LINUX_VERSION_CODE)
++	if (bus->woif_tx_page.encoded_page)
++		page_frag_cache_drain(&bus->woif_tx_page);
++#else
+ 	if (bus->woif_tx_page.va) {
+ 		page = virt_to_page(bus->woif_tx_page.va);
+ #if (KERNEL_VERSION(4, 10, 0) <= LINUX_VERSION_CODE)
+ 		__page_frag_cache_drain(page, bus->woif_tx_page.pagecnt_bias);
+ #else
+ 		atomic_sub(bus->woif_tx_page.pagecnt_bias - 1, &page->_count);
+ 		__free_pages(page, compound_order(page));
+ #endif
+ 		memset(&bus->woif_tx_page, 0, sizeof(bus->woif_tx_page));
+ 	}
++#endif
++#if (KERNEL_VERSION(7, 3, 0) <= LINUX_VERSION_CODE)
++	if (bus->woif_rx_page.encoded_page)
++		page_frag_cache_drain(&bus->woif_rx_page);
++#else
+ 	if (bus->woif_rx_page.va) {
+ 		page = virt_to_page(bus->woif_rx_page.va);
+ #if (KERNEL_VERSION(4, 10, 0) <= LINUX_VERSION_CODE)
+ 		__page_frag_cache_drain(page, bus->woif_rx_page.pagecnt_bias);
+ #else
+ 		atomic_sub(bus->virt_to_page.pagecnt_bias - 1, &page->_count);
+ 		__free_pages(page, compound_order(page));
+ #endif
+ 		memset(&bus->woif_rx_page, 0, sizeof(bus->woif_rx_page));
+ 	}
++#endif
+ 
+ }
