@@ -334,6 +334,10 @@ MT_WIFI_KCFLAGS := \
 	-Wno-attribute-warning
 
 define Build/Compile
+	# 7.3 dropped EXTRA_CFLAGS support; the driver's Makefiles set their
+	# include paths through it, so rewrite them to ccflags-y before building.
+	$(SED) 's/\bEXTRA_CFLAGS\b/ccflags-y/g' \
+		$(PKG_BUILD_DIR)/mt_wifi_ap/Makefile $(PKG_BUILD_DIR)/mt_wifi_sta/Makefile
 	+$(MAKE) $(PKG_JOBS) -C "$(LINUX_DIR)" \
 		$(KERNEL_MAKE_FLAGS) \
 		KCFLAGS="$(MT_WIFI_KCFLAGS)" \
