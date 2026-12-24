@@ -1,0 +1,19 @@
+From: ZCode <zcode@localhost>
+Date: Thu, 24 Dec 2026 15:50:00 +0800
+Subject: [PATCH] linux-atm: build sigd without ATM_GETADDR
+
+Same as the svctor fix: 7.3 dropped ATM_GETADDR from the uapi headers.
+
+--- a/src/sigd/io.c
++++ b/src/sigd/io.c
+@@ -225,5 +225,10 @@
+     req.length = sizeof(buffer);
++#ifdef ATM_GETADDR
+     if (ioctl(entities->signaling,ATM_GETADDR,&req) < 0)
+ 	diag(COMPONENT,DIAG_FATAL,"ioctl ATM_GETADDR yields \"%s\"",
+ 	  strerror(errno));
++#else
++    diag(COMPONENT,DIAG_WARN,"ATM_GETADDR is not supported by this kernel");
++    req.length = 0;
++#endif
+     addrs = req.length/sizeof(struct sockaddr_atmsvc);
