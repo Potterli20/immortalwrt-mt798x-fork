@@ -71,7 +71,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  		.dma_l4_valid = RX_DMA_L4_VALID_V2,
  		.dma_max_len = MTK_TX_DMA_BUF_LEN,
  		.dma_len_offset = 16,
--		.dma_size = MTK_DMA_SIZE(512),
+-		.dma_size = MTK_DMA_SIZE(2K),
 +		.dma_size = MTK_DMA_SIZE(1K),
  	},
  };
