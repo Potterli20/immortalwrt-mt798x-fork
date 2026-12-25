@@ -3970,6 +3970,10 @@ static unsigned int mtk_hnat_nf_post_routing(
 	const struct net_device *arp_dev = out;
 	bool is_virt_dev = false;
 
+	/* Hooks are being (un)registered: pre-routing checks may be skipped. */
+	if (!READ_ONCE(hook_toggle))
+		return 0;
+
 	if (xlat_toggle && !mtk_464xlat_post_process(skb, out))
 		return 0;
 

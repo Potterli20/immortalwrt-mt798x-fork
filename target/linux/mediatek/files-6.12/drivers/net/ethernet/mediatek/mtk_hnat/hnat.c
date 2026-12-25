@@ -1500,7 +1500,12 @@ int hnat_enable_hook(void)
 	ppe_del_entry_by_mac = entry_delete_by_mac;
 	ppe_del_entry_by_ip = entry_delete_by_ip;
 	ppe_del_entry_by_bssid_wcid = entry_delete_by_bssid_wcid;
-	hook_toggle = 1;
+
+	/* Packets that passed before the pre-routing hooks were live must not
+	 * be bound by the post-routing hooks; let them drain first.
+	 */
+	synchronize_net();
+	WRITE_ONCE(hook_toggle, 1);
 
 	return 0;
 }
@@ -1511,10 +1516,14 @@ int hnat_disable_hook(void)
 	int i, hash_index;
 	int cnt;
 
+	WRITE_ONCE(hook_toggle, 0);
 	ra_sw_nat_hook_tx = NULL;
 	ra_sw_nat_hook_rx = NULL;
 	ra_sw_nat_clear_bind_entries = NULL;
 	hnat_unregister_nf_hooks();
+
+	/* Wait for in-flight binds to finish before flushing BIND entries. */
+	synchronize_net();
 
 	for (i = 0; i < CFG_PPE_NUM; i++) {
 		cr_set_field(hnat_priv->ppe_base[i] + PPE_TB_CFG,
@@ -1538,7 +1547,6 @@ int hnat_disable_hook(void)
 	ppe_del_entry_by_mac = NULL;
 	ppe_del_entry_by_ip = NULL;
 	ppe_del_entry_by_bssid_wcid = NULL;
-	hook_toggle = 0;
 
 	return 0;
 }
