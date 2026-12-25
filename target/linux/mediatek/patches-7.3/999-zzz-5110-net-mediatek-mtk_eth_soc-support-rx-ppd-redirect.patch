@@ -1,0 +1,91 @@
+--- a/drivers/net/ethernet/mediatek/mtk_eth_soc.c
++++ b/drivers/net/ethernet/mediatek/mtk_eth_soc.c
+@@ -291,6 +291,9 @@
+ 	"top_netsys_warp_sel",
+ };
+ 
++struct net_device *g_rx_ppdev;
++EXPORT_SYMBOL(g_rx_ppdev);
++
+ void mtk_w32(struct mtk_eth *eth, u32 val, unsigned reg)
+ {
+ 	__raw_writel(val, eth->base + reg);
+@@ -2223,12 +2226,17 @@
+ 	int done = 0, bytes = 0;
+ 	dma_addr_t dma_addr;
+ 	int ppe_idx = 0;
++	struct net_device *rx_ppdev;
++
++	rx_ppdev = READ_ONCE(g_rx_ppdev);
+ 
+ 	while (done < budget) {
+ 		unsigned int pktlen, *rxdcsum;
+ 		struct net_device *netdev;
+ 		u32 hash, reason;
++		u32 sport = 0;
+ 		int mac = 0;
++		bool to_ppd = false;
+ 
+ 		/* The release paths below hand the descriptor back with the
+ 		 * buffer it still holds, so only overwrite its address when
+@@ -2249,12 +2257,12 @@
+ 
+ 		/* find out which mac the packet come from. values start at 1 */
+ 		if (mtk_is_netsys_v3_or_greater(eth)) {
+-			u32 val = RX_DMA_GET_SPORT_V2(trxd.rxd5);
++			sport = RX_DMA_GET_SPORT_V2(trxd.rxd5);
+ 
+-			switch (val) {
++			switch (sport) {
+ 			case PSE_GDM1_PORT:
+ 			case PSE_GDM2_PORT:
+-				mac = val - 1;
++				mac = sport - 1;
+ 				break;
+ 			case PSE_GDM3_PORT:
+ 				mac = MTK_GMAC3_ID;
+@@ -2264,7 +2272,17 @@
+ 			}
+ 		} else if (!MTK_HAS_CAPS(eth->soc->caps, MTK_SOC_MT7628) &&
+ 			   !(trxd.rxd4 & RX_DMA_SPECIAL_TAG)) {
+-			mac = RX_DMA_GET_SPORT(trxd.rxd4) - 1;
++			sport = RX_DMA_GET_SPORT(trxd.rxd4);
++			mac = sport - 1;
++		}
++
++		if (unlikely(sport == PSE_QDMA_TX_PORT)) {
++			/* sanity check */
++			if (unlikely(!rx_ppdev))
++				goto release_desc;
++
++			mac = PSE_GDM1_PORT - 1;
++			to_ppd = true;
+ 		}
+ 
+ 		if (unlikely(mac < 0 || mac >= MTK_MAX_DEVS ||
+@@ -2379,6 +2397,12 @@
+ 				trace_printk("[%s] reason=0x%x(force to CPU) from WAN to Ext\n",
+ 					     __func__, skb_hnat_reason(skb));
+ 				skb->pkt_type = PACKET_HOST;
++				/* sanity check, just handle WDMA ports */
++				if (likely(rx_ppdev) &&
++					(skb_hnat_sport(skb) == PSE_WDMA0_PORT ||
++					 skb_hnat_sport(skb) == PSE_WDMA1_PORT ||
++					 skb_hnat_sport(skb) == PSE_WDMA2_PORT))
++					to_ppd = true;
+ 			}
+ 
+ 			/* With slow path rate limit enabled, packets take
+@@ -2450,6 +2474,12 @@
+ 			mtk_ppe_check_skb(eth->ppe[ppe_idx], skb, hash);
+ #endif
+ 
++		/* set to Rx PPD */
++		if (unlikely(to_ppd)) {
++			skb->dev = rx_ppdev;
++			skb->protocol = eth_hdr(skb)->h_proto;
++		}
++
+ 		skb_record_rx_queue(skb, 0);
+ 		napi_gro_receive(napi, skb);
+ 

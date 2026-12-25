@@ -1,0 +1,161 @@
+From 096f1f857cdbc8412a4a00b834ab07d50d08dd2e Mon Sep 17 00:00:00 2001
+From: "chak-kei.lam" <chak-kei.lam@mediatek.com>
+Date: Thu, 5 Feb 2026 10:23:31 +0800
+Subject: [PATCH] net: ethernet: mtk_eth_soc: add mtkhnat driver support
+
+---
+ drivers/net/ethernet/mediatek/Kconfig       | 24 +++++++++++++
+ drivers/net/ethernet/mediatek/Makefile      |  1 +
+ drivers/net/ethernet/mediatek/mtk_eth_soc.c | 61 +++++++++++++++++++++++++++++++
+ 3 files changed, 86 insertions(+)
+
+--- a/drivers/net/ethernet/mediatek/mtk_eth_soc.c
++++ b/drivers/net/ethernet/mediatek/mtk_eth_soc.c
+@@ -33,6 +33,10 @@
+ #include "mtk_eth_soc.h"
+ #include "mtk_wed.h"
+ 
++#if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
++#include "mtk_hnat/nf_hnat_mtk.h"
++#endif
++
+ static int mtk_msg_level = -1;
+ module_param_named(msg_level, mtk_msg_level, int, 0);
+ MODULE_PARM_DESC(msg_level, "Message level (-1=defaults,0=none,...,16=all)");
+@@ -2348,6 +2352,53 @@
+ 
+ 			skb_reserve(skb, NET_SKB_PAD + NET_IP_ALIGN);
+ 			skb_put(skb, pktlen);
++
++#if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
++			if (mtk_is_netsys_v3_or_greater(eth))
++				*(u32 *)(skb->head) = trxd.rxd5;
++			else
++				*(u32 *)(skb->head) = trxd.rxd4;
++
++			skb_hnat_alg(skb) = 0;
++			skb_hnat_filled(skb) = 0;
++			skb_hnat_set_cdrt(skb, RX_DMA_GET_CDRT(trxd.rxd7));
++			skb_hnat_magic_tag(skb) = HNAT_MAGIC_TAG;
++			skb_hnat_set_tops(skb, 0);
++			skb_hnat_set_is_decap(skb, 0);
++			skb_hnat_set_is_decrypt(skb, (skb_hnat_cdrt(skb) ? 1 : 0));
++			skb_hnat_set_is_pppoe(skb, 0);
++
++			if (skb_hnat_reason(skb) == HIT_BIND_FORCE_TO_CPU) {
++				trace_printk("[%s] reason=0x%x(force to CPU) from WAN to Ext\n",
++					     __func__, skb_hnat_reason(skb));
++				skb->pkt_type = PACKET_HOST;
++			}
++
++			/* With slow path rate limit enabled, packets take
++			 * PPE->NPU->QDMA->ADMA, where QDMA overwrites the PPE CPU
++			 * reason with 0x1E, so the NPU re-encodes the original one:
++			 * UN_HIT in TOPS_ENTRY, and any reason other than HIT_UNBIND/
++			 * HIT_UNBIND_RATE_REACH as entry 0x7FFF (no hash entry).
++			 * HIT_UNBIND and HIT_UNBIND_RATE_REACH are thus no longer
++			 * distinguishable, so binding cannot wait for the rate to be
++			 * reached. Keep-alive does not go through QDMA, but its reason
++			 * is set to MODEM_TO_CPU to avoid hanging the CDM.
++			 */
++			if (eth->soc->caps == MT7988_CAPS) {
++				if (skb_hnat_reason(skb) == PKT_FWD_WITHOUT_PPE) {
++					if (RX_DMA_GET_TOPS_ENTRY(trxd.rxd7) == TOPS_ENTRY_PPE_UN_HIT)
++						skb_hnat_reason(skb) = UN_HIT;
++					else if (skb_hnat_entry(skb) != 0x7FFF)
++						skb_hnat_reason(skb) = HIT_UNBIND_RATE_REACH;
++				} else if (skb_hnat_reason(skb) == MODEM_TO_CPU) {
++					skb_hnat_reason(skb) = HIT_BIND_KEEPALIVE_DUP_OLD_HDR;
++				}
++			}
++
++			trace_printk("[%s] rxd:(entry=%x,sport=%x,reason=%x,alg=%x\n",
++				     __func__, skb_hnat_entry(skb), skb_hnat_sport(skb),
++				     skb_hnat_reason(skb), skb_hnat_alg(skb));
++#endif
+ 		}
+ 
+ 		skb->dev = netdev;
+@@ -2387,8 +2438,10 @@
+ 				skb_dst_set_noref(skb, &eth->dsa_meta[port]->dst);
+ 		}
+ 
++#if !defined(CONFIG_NET_MEDIATEK_HNAT) && !defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
+ 		if (reason == MTK_PPE_CPU_REASON_HIT_UNBIND_RATE_REACHED)
+ 			mtk_ppe_check_skb(eth->ppe[ppe_idx], skb, hash);
++#endif
+ 
+ 		skb_record_rx_queue(skb, 0);
+ 		napi_gro_receive(napi, skb);
+@@ -3634,8 +3687,10 @@
+ 			return err;
+ 		}
+ 
++#if !defined(CONFIG_NET_MEDIATEK_HNAT) && !defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
+ 		for (i = 0; i < ARRAY_SIZE(eth->ppe); i++)
+ 			mtk_ppe_start(eth->ppe[i]);
++#endif
+ 
+ 		for (i = 0; i < MTK_MAX_DEVS; i++) {
+ 			if (!eth->netdev[i])
+@@ -3763,8 +3818,10 @@
+ 
+ 	mtk_dma_free(eth);
+ 
++#if !defined(CONFIG_NET_MEDIATEK_HNAT) && !defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
+ 	for (i = 0; i < ARRAY_SIZE(eth->ppe); i++)
+ 		mtk_ppe_stop(eth->ppe[i]);
++#endif
+ 
+ 	return 0;
+ }
+@@ -5326,6 +5383,7 @@
+ 			goto err_free_dev;
+ 	}
+ 
++#if !defined(CONFIG_NET_MEDIATEK_HNAT) && !defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
+ 	if (eth->soc->offload_version) {
+ 		u8 ppe_num = eth->soc->ppe_num;
+ 
+@@ -5346,6 +5404,7 @@
+ 				goto err_deinit_ppe;
+ 		}
+ 	}
++#endif
+ 
+ 	/* we run 2 devices on the same DMA ring so we need a dummy device
+ 	 * for NAPI to work. Allocate it before registering the netdevs so a
+@@ -5385,7 +5444,9 @@
+ 
+ err_unreg_netdev:
+ 	mtk_unreg_dev(eth);
++#if !defined(CONFIG_NET_MEDIATEK_HNAT) && !defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
+ err_deinit_ppe:
++#endif
+ 	/* A netdev opened while probe was still registering can have queued
+ 	 * the frame-engine reset worker, which takes rtnl and drives the
+ 	 * hardware; cancel it before anything below is torn down.
+@@ -5396,7 +5457,9 @@
+ 		netif_napi_del(&eth->rx_napi);
+ 		free_netdev(eth->dummy_dev);
+ 	}
++#if !defined(CONFIG_NET_MEDIATEK_HNAT) && !defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
+ 	mtk_ppe_deinit(eth);
++#endif
+ 	mtk_mdio_cleanup(eth);
+ err_free_dev:
+ 	mtk_free_dev(eth);
+--- a/drivers/net/ethernet/mediatek/mtk_eth_soc.h
++++ b/drivers/net/ethernet/mediatek/mtk_eth_soc.h
+@@ -400,6 +400,11 @@
+ #define RX_DMA_VTAG_V2		BIT(0)
+ #define RX_DMA_L4_VALID_V2	BIT(2)
+ 
++/* PDMA V2 descriptor rxd7 */
++#define RX_DMA_GET_CDRT(x)	(((x) >> 8) & 0xff)
++#define RX_DMA_GET_TOPS_ENTRY(x)	((x) & 0x3f)
++#define TOPS_ENTRY_PPE_UN_HIT		25
++
+ /* PHY Polling and SMI Master Control registers */
+ #define MTK_PPSC		0x10000
+ #define PPSC_MDC_CFG		GENMASK(29, 24)

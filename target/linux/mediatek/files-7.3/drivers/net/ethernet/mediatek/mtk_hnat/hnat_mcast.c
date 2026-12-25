@@ -1176,7 +1176,7 @@ static struct socket *hnat_mcast_netlink_open(struct net *net)
 	addr.nl_family = PF_NETLINK;
 	addr.nl_pid = 65536; /*fix me:how to get an unique id?*/
 	addr.nl_groups = RTMGRP_MDB;
-	ret = sock->ops->bind(sock, (struct sockaddr *)&addr, sizeof(addr));
+	ret = sock->ops->bind(sock, (struct sockaddr_unsized *)(struct sockaddr *)&addraddr, sizeof(addr));
 	if (ret < 0)
 		goto out;
 
@@ -1503,7 +1503,7 @@ int hnat_mcast_disable(void)
 		return -EINVAL;
 
 	if (hnat_priv->data->version == MTK_HNAT_V1_3)
-		del_timer_sync(&hnat_priv->hnat_mcast_check_timer);
+		timer_delete_sync(&hnat_priv->hnat_mcast_check_timer);
 
 	/* Disable multicast table lookup */
 	for (i = 0; i < CFG_PPE_NUM; i++)

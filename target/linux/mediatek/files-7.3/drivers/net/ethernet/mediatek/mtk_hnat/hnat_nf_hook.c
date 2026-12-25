@@ -12,6 +12,7 @@
  */
 
 #include <linux/netfilter_bridge.h>
+#include <linux/netfilter_ipv4.h>
 #include <linux/netfilter_ipv6.h>
 #include <linux/if_bridge.h>
 
@@ -32,7 +33,6 @@
 #include "hnat.h"
 
 #include "../mtk_eth_soc.h"
-#include "../mtk_eth_reset.h"
 
 #define do_ge2ext_fast(dev, skb)                                               \
 	((IS_LAN_GRP(dev) || IS_WAN(dev) || IS_PPD(dev)) && \
@@ -3576,7 +3576,7 @@ void mtk_ppe_dev_register_hook(struct net_device *dev)
 			if (!ext_entry)
 				return;
 
-			strncpy(ext_entry->name, dev->name, IFNAMSIZ - 1);
+			strscpy(ext_entry->name, dev->name, IFNAMSIZ);
 			dev_hold(dev);
 			ext_entry->dev = dev;
 			ext_if_add(ext_entry);
@@ -3969,6 +3969,10 @@ static unsigned int mtk_hnat_nf_post_routing(
 	struct flow_offload_hw_path hw_path = { .virt_dev = (struct net_device *)out };
 	const struct net_device *arp_dev = out;
 	bool is_virt_dev = false;
+
+	/* Hooks are being (un)registered: pre-routing checks may be skipped. */
+	if (!READ_ONCE(hook_toggle))
+		return 0;
 
 	if (xlat_toggle && !mtk_464xlat_post_process(skb, out))
 		return 0;

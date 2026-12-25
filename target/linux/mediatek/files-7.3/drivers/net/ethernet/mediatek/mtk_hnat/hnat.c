@@ -591,7 +591,7 @@ static int hnat_roaming_enable(void)
 	addr.nl_pad = 0;
 	addr.nl_pid = 65534;
 	addr.nl_groups = 1 << (RTNLGRP_NEIGH - 1);
-	ret = kernel_bind(sock, (struct sockaddr *)&addr, sizeof(addr));
+	ret = kernel_bind(sock, (struct sockaddr_unsized *)&addr, sizeof(addr));
 	if (ret < 0)
 		goto out;
 
@@ -1232,12 +1232,6 @@ static int hnat_hw_init(u32 ppe_id)
 			    NEW_IPV4_ID_INC_EN | TSID_EN);
 		cr_set_field(hnat_priv->ppe_base[ppe_id] + PPE_TB_CFG,
 			    IS_SP_TAG_EN, 1);
-		if (ppe_id == 0)
-			cr_set_field(hnat_priv->fe_base + MTK_FE_INT_ENABLE2,
-				     MTK_FE_INT2_PPE0_FLOW_CHK, 1);
-		else if (ppe_id == 1)
-			cr_set_field(hnat_priv->fe_base + MTK_FE_INT_ENABLE2,
-				     MTK_FE_INT2_PPE1_FLOW_CHK, 1);
 	}
 
 	/*enable ppe mib counter*/
@@ -1500,7 +1494,12 @@ int hnat_enable_hook(void)
 	ppe_del_entry_by_mac = entry_delete_by_mac;
 	ppe_del_entry_by_ip = entry_delete_by_ip;
 	ppe_del_entry_by_bssid_wcid = entry_delete_by_bssid_wcid;
-	hook_toggle = 1;
+
+	/* Packets that passed before the pre-routing hooks were live must not
+	 * be bound by the post-routing hooks; let them drain first.
+	 */
+	synchronize_net();
+	WRITE_ONCE(hook_toggle, 1);
 
 	return 0;
 }
@@ -1511,10 +1510,14 @@ int hnat_disable_hook(void)
 	int i, hash_index;
 	int cnt;
 
+	WRITE_ONCE(hook_toggle, 0);
 	ra_sw_nat_hook_tx = NULL;
 	ra_sw_nat_hook_rx = NULL;
 	ra_sw_nat_clear_bind_entries = NULL;
 	hnat_unregister_nf_hooks();
+
+	/* Wait for in-flight binds to finish before flushing BIND entries. */
+	synchronize_net();
 
 	for (i = 0; i < CFG_PPE_NUM; i++) {
 		cr_set_field(hnat_priv->ppe_base[i] + PPE_TB_CFG,
@@ -1538,7 +1541,6 @@ int hnat_disable_hook(void)
 	ppe_del_entry_by_mac = NULL;
 	ppe_del_entry_by_ip = NULL;
 	ppe_del_entry_by_bssid_wcid = NULL;
-	hook_toggle = 0;
 
 	return 0;
 }
@@ -1661,28 +1663,28 @@ static int hnat_probe(struct platform_device *pdev)
 	if (err < 0)
 		strscpy(hnat_priv->wan, "eth1", IFNAMSIZ);
 	else
-		strncpy(hnat_priv->wan, (char *)name, IFNAMSIZ - 1);
+		strscpy(hnat_priv->wan, (char *)name, IFNAMSIZ);
 	dev_info(&pdev->dev, "wan = %s\n", hnat_priv->wan);
 
 	err = of_property_read_string(np, "mtketh-lan", &name);
 	if (err < 0)
 		strscpy(hnat_priv->lan, "eth0", IFNAMSIZ);
 	else
-		strncpy(hnat_priv->lan, (char *)name, IFNAMSIZ - 1);
+		strscpy(hnat_priv->lan, (char *)name, IFNAMSIZ);
 	dev_info(&pdev->dev, "lan = %s\n", hnat_priv->lan);
 
 	err = of_property_read_string(np, "mtketh-lan2", &name);
 	if (err < 0)
 		strscpy(hnat_priv->lan2, "eth2", IFNAMSIZ);
 	else
-		strncpy(hnat_priv->lan2, (char *)name, IFNAMSIZ - 1);
+		strscpy(hnat_priv->lan2, (char *)name, IFNAMSIZ);
 	dev_info(&pdev->dev, "lan2 = %s\n", hnat_priv->lan2);
 
 	err = of_property_read_string(np, "mtketh-ppd", &name);
 	if (err < 0)
 		strscpy(hnat_priv->ppd, "eth0", IFNAMSIZ);
 	else
-		strncpy(hnat_priv->ppd, (char *)name, IFNAMSIZ - 1);
+		strscpy(hnat_priv->ppd, (char *)name, IFNAMSIZ);
 	dev_info(&pdev->dev, "ppd = %s\n", hnat_priv->ppd);
 
 	/*get total gmac num in hnat*/
@@ -1764,7 +1766,7 @@ static int hnat_probe(struct platform_device *pdev)
 			err = -ENOMEM;
 			goto err_out1;
 		}
-		strncpy(ext_entry->name, (char *)name, IFNAMSIZ - 1);
+		strscpy(ext_entry->name, (char *)name, IFNAMSIZ);
 		ext_if_add(ext_entry);
 	}
 
@@ -1877,9 +1879,9 @@ static void hnat_remove(struct platform_device *pdev)
 
 	hnat_deinit_debugfs(hnat_priv);
 	hnat_release_netdev();
-	del_timer_sync(&hnat_priv->hnat_sma_build_entry_timer);
+	timer_delete_sync(&hnat_priv->hnat_sma_build_entry_timer);
 	if (hnat_priv->data->version == MTK_HNAT_V1_3)
-		del_timer_sync(&hnat_priv->hnat_reset_timestamp_timer);
+		timer_delete_sync(&hnat_priv->hnat_reset_timestamp_timer);
 
 	if (IS_HQOS_MODE && IS_GMAC1_MODE)
 		dev_remove_pack(&mtk_pack_type);
