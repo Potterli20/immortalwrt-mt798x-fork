@@ -435,7 +435,14 @@ static int mtk_get_assoclist(const char *dev, char *buf, int *len)
 
 	*len = 0;
 
-	for (i = 0; i < table->Num; i++) {
+	/* The driver may report more entries than its own table holds, and the
+	 * caller's buffer (IWINFO_BUFSIZE) only fits 139 entries. Never read past
+	 * Entry[] and never write past the caller's buffer. */
+	if (table->Num > MAX_NUMBER_OF_MAC)
+		table->Num = MAX_NUMBER_OF_MAC;
+
+	for (i = 0; i < table->Num &&
+	            *len + (int)sizeof(struct iwinfo_assoclist_entry) <= IWINFO_BUFSIZE; i++) {
 		RT_802_11_MAC_ENTRY *pe = &(table->Entry[i]);
 		struct iwinfo_assoclist_entry *e = (struct iwinfo_assoclist_entry *)buf + i;
 
@@ -470,6 +477,18 @@ static int mtk_get_scanlist_dump(const char *ifname, int index, char *data, size
 	return mtk_ioctl(ifname, RTPRIV_IOCTL_GSITESURVEY, &wrq);
 }
 
+/* Resolve a column offset in the site survey header line. */
+static int mtk_scan_offset(const char *line, const char *token, int *offset)
+{
+	const char *p = strstr(line, token);
+
+	if (!p)
+		return -1;
+
+	*offset = p - line;
+	return 0;
+}
+
 enum {
 	SCAN_DATA_CH,
 	SCAN_DATA_SSID,
@@ -491,8 +510,13 @@ static int mtk_get_scanlist(const char *dev, char *buf, int *len)
 	char cmd[128];
 	int index = 0;
 	int total = -1;
+	int prev_index;
 	char *pos;
 	char ifname[IFNAMSIZ];
+	/* Callers pass an IWINFO_BUFSIZE buffer and do not tell us its size, so
+	 * this is the number of entries that fit into it. */
+	const int max = IWINFO_BUFSIZE / sizeof(struct iwinfo_scanlist_entry);
+	int truncated = 0;
 
 	if (mtk_dev2phy(dev, ifname, sizeof(ifname)) < 0)
 		return -1;
@@ -516,19 +540,29 @@ static int mtk_get_scanlist(const char *dev, char *buf, int *len)
 
 		//printf("%s\n", data);
 
-		sscanf(data, "\nTotal=%d", &total);
+		/* Without a valid entry count there is no way to tell when the dump
+		 * ends, so stop instead of looping forever. */
+		if (sscanf(data, "\nTotal=%d", &total) != 1 || total <= 0)
+			break;
 
 		strtok(data, "\n");
 		pos = strtok(NULL, "\n");
+		if (!pos)
+			break;
 
-		offsets[SCAN_DATA_CH] = strstr(pos, "Ch ") - pos;
-		offsets[SCAN_DATA_SSID] = strstr(pos, "SSID ") - pos;
-		offsets[SCAN_DATA_BSSID] = strstr(pos, "BSSID ") - pos;
-		offsets[SCAN_DATA_SECURITY] = strstr(pos, "Security ") - pos;
-		offsets[SCAN_DATA_RSSI] = strstr(pos, "Rssi") - pos;
-		offsets[SCAN_DATA_SIG] = strstr(pos, "Siganl") - pos;
-		offsets[SCAN_DATA_NT] = strstr(pos, "NT") - pos;
-		offsets[SCAN_DATA_SSID_LEN] = strstr(pos, "SSID_Len") - pos;
+		if (mtk_scan_offset(pos, "Ch ", &offsets[SCAN_DATA_CH]) ||
+		    mtk_scan_offset(pos, "SSID ", &offsets[SCAN_DATA_SSID]) ||
+		    mtk_scan_offset(pos, "BSSID ", &offsets[SCAN_DATA_BSSID]) ||
+		    mtk_scan_offset(pos, "Security ", &offsets[SCAN_DATA_SECURITY]) ||
+		    mtk_scan_offset(pos, "Rssi", &offsets[SCAN_DATA_RSSI]) ||
+		    mtk_scan_offset(pos, "Siganl", &offsets[SCAN_DATA_SIG]) ||
+		    mtk_scan_offset(pos, "NT", &offsets[SCAN_DATA_NT]) ||
+		    mtk_scan_offset(pos, "SSID_Len", &offsets[SCAN_DATA_SSID_LEN])) {
+			free(data);
+			return -1;
+		}
+
+		prev_index = index;
 
 		while (1) {
 			struct iwinfo_crypto_entry *crypto = &e->crypto;
@@ -548,6 +582,14 @@ static int mtk_get_scanlist(const char *dev, char *buf, int *len)
 			security = pos + offsets[SCAN_DATA_SECURITY];
 			if (!strstr(security, "PSK") && !strstr(security, "OPEN") && !strstr(security, "OWE"))
 				continue;
+
+			/* The caller's buffer holds at most max entries; truncate the
+			 * list instead of writing past its end. Same bug class as
+			 * GHSA-43f3-wqwg-9588 in the nl80211 backend. */
+			if (e - (struct iwinfo_scanlist_entry *)buf >= max) {
+				truncated = 1;
+				break;
+			}
 
 			memset(crypto, 0, sizeof(struct iwinfo_crypto_entry));
 
@@ -620,10 +662,10 @@ static int mtk_get_scanlist(const char *dev, char *buf, int *len)
 				break;
 		}
 
-		if (index + 1 == total)
+		if (truncated || index + 1 == total || index == prev_index)
 			break;
-		else
-			index++;
+
+		index++;
 	}
 
 	free(data);
@@ -655,8 +697,14 @@ static int mtk_get_freqlist(const char *dev, char *buf, int *len)
 
 	if (mtk_ioctl(ifname, RT_PRIV_IOCTL, &wrq) >= 0)
 	{
+		/* ChListNum comes from the driver and may exceed the array it
+		 * indexes; keep both the read and the write inside bounds. */
+		if (ch_list.ChListNum > MAX_NUM_OF_CHANNELS)
+			ch_list.ChListNum = MAX_NUM_OF_CHANNELS;
+
 		bl = 0;
-		for (i = 0; i < ch_list.ChListNum; i++)
+		for (i = 0; i < ch_list.ChListNum &&
+		            bl + (int)sizeof(struct iwinfo_freqlist_entry) <= IWINFO_BUFSIZE; i++)
 		{
 			entry.channel = ch_list.ChList[i].channel;
 			entry.mhz = mtk_channel2freq(ch_list.ChList[i].channel, band);
