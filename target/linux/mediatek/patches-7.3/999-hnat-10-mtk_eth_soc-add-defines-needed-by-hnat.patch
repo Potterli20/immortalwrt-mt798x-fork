@@ -1,0 +1,29 @@
+net: ethernet: mtk_eth_soc: add the constants mtk_hnat references
+
+The mtk_hnat driver uses MTK_QDMA_QUEUE_MASK and MTK_FE_RESET_NAT_DONE.
+Both come from vendor patches that are not ported to 7.3 (999-eth-26 for the
+PPPQ status bits, 999-eth-93 for the internal SER notify event that carries
+MTK_FE_RESET_NAT_DONE), so without these definitions the driver does not
+compile. The values match the 6.12 tree; the producing side stays absent, so
+the corresponding paths are inert until those patches are ported.
+
+--- a/drivers/net/ethernet/mediatek/mtk_eth_soc.h
++++ b/drivers/net/ethernet/mediatek/mtk_eth_soc.h
+@@ -26,6 +26,17 @@
+ #define MTK_DSA_PORT_MASK	GENMASK(2, 0)
+ 
+ #define MTK_QDMA_NUM_QUEUES	16
++
++/* Constants the mtk_hnat driver references. The producing side is not
++ * ported to 7.3 (999-eth-26 PPPQ status, 999-eth-93 internal SER notify
++ * event), so these only keep the driver compiling.
++ */
++#ifndef MTK_QDMA_QUEUE_MASK
++#define MTK_QDMA_QUEUE_MASK	(MTK_QDMA_NUM_QUEUES - 1)
++#endif
++#ifndef MTK_FE_RESET_NAT_DONE
++#define MTK_FE_RESET_NAT_DONE		(0x4001)
++#endif
+ #define MTK_QDMA_PAGE_SIZE	2048
+ #define MTK_MAX_RX_LENGTH	1536
+ #define MTK_MAX_RX_LENGTH_2K	2048

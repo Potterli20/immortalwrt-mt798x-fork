@@ -3153,8 +3153,11 @@ hnat_entry_bind:
 		memset(&hnat_priv->acct[skb_hnat_ppe(skb)][skb_hnat_entry(skb)],
 		       0, sizeof(struct hnat_accounting));
 		ct = nf_ct_get(skb, &ctinfo);
-		if (ct)
+		if (ct) {
+#ifdef CONFIG_NF_CONNTRACK_ZONES
 			hnat_priv->acct[skb_hnat_ppe(skb)][skb_hnat_entry(skb)].zone = ct->zone;
+#endif
+		}
 	}
 
 	return 0;
@@ -3508,8 +3511,11 @@ int mtk_sw_nat_hook_tx(struct sk_buff *skb, int gmac_no)
 		memset(&hnat_priv->acct[skb_hnat_ppe(skb)][skb_hnat_entry(skb)],
 			0, sizeof(struct hnat_accounting));
 		ct = nf_ct_get(skb, &ctinfo);
-		if (ct)
+		if (ct) {
+#ifdef CONFIG_NF_CONNTRACK_ZONES
 			hnat_priv->acct[skb_hnat_ppe(skb)][skb_hnat_entry(skb)].zone = ct->zone;
+#endif
+		}
 	}
 
 #if defined(CONFIG_MEDIATEK_NETSYS_V3)

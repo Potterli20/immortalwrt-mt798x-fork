@@ -28,7 +28,9 @@
 #include "hnat_api.h"
 #include "nf_hnat_mtk.h"
 #include "../mtk_eth_soc.h"
-#include "../mtk_eth_dbg.h"
+/* The proprietary eth debugfs header (999-eth-90) is not ported to 7.3; this
+ * file uses nothing from it, so the include is dropped.
+ */
 
 int dbg_entry_state = BIND;
 typedef int (*debugfs_write_func)(int par1);

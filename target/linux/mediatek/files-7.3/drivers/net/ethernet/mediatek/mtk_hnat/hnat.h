@@ -1434,7 +1434,7 @@ enum FoeIpAct {
 #define IS_DSA_WAN(dev) (!strncmp(dev->name, "wan", 3))
 #define IS_DSA_TAG_PROTO_8021Q(dp)				        \
 	(dp->cpu_dp->tag_ops->proto == DSA_TAG_PROTO_8021Q ||		\
-	 dp->cpu_dp->tag_ops->proto == DSA_TAG_PROTO_MXL862_8021Q)
+	 dp->cpu_dp->tag_ops->proto == DSA_TAG_PROTO_MXL862)
 #define NONE_DSA_PORT 0xff
 #define MAX_CRSN_NUM 32
 #define IPV6_HDR_LEN 40
