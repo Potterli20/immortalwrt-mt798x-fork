@@ -1,0 +1,37 @@
+mt7988_phy_setting() moves every internal-switch PHY to page 1 to program the
+vendor registers and never restores page 0, so every later standard-register
+access on those PHYs reads and writes page-1 registers instead. Restore page 0
+at the end of each iteration.
+
+Ported from bl-mt798x-dhcpd 217c6f3208e7 ("net: mediatek: mt7988: restore PHY
+page on PHY setting exit", upstream OpenWrt U-Boot change by Christian Marangi).
+mt7531_phy_setting() in drivers/net/mtk_eth/mt7531.c has the same pattern in
+both 2025.10 and bl master; it is deliberately left alone here because a fix
+for it would be a new local patch rather than a port.
+
+diff --git a/drivers/net/mtk_eth/mt7988.c b/drivers/net/mtk_eth/mt7988.c
+index 87b6ed30..06bbe049 100644
+--- a/drivers/net/mtk_eth/mt7988.c
++++ b/drivers/net/mtk_eth/mt7988.c
+@@ -34,8 +34,10 @@ static void mt7988_phy_setting(struct mt753x_switch_priv *priv)
+ 	u32 i;
+ 
+ 	for (i = 0; i < MT753X_NUM_PHYS; i++) {
+-		/* Enable HW auto downshift */
++		/* Set PHY to PHY page 1 */
+ 		mt7531_mii_write(priv, i, 0x1f, 0x1);
++
++		/* Enable HW auto downshift */
+ 		val = mt7531_mii_read(priv, i, PHY_EXT_REG_14);
+ 		val |= PHY_EN_DOWN_SHFIT;
+ 		mt7531_mii_write(priv, i, PHY_EXT_REG_14, val);
+@@ -44,6 +46,9 @@ static void mt7988_phy_setting(struct mt753x_switch_priv *priv)
+ 		val = mt7531_mii_read(priv, i, PHY_EXT_REG_17);
+ 		val |= PHY_LINKDOWN_POWER_SAVING_EN;
+ 		mt7531_mii_write(priv, i, PHY_EXT_REG_17, val);
++
++		/* Restore PHY to PHY page 0 */
++		mt7531_mii_write(priv, i, 0x1f, 0x0);
+ 	}
+ }
+ 
