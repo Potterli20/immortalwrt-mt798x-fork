@@ -1,0 +1,22 @@
+With a 48 MHz input clock the lowest bus frequency mtk-sd can program is
+48000000 / (4 * 4095) = 2930 Hz, which makes the MMC framework take seconds to
+finish initialisation. Raise the floor to 260000 Hz; this affects the eMMC
+boards in this tree (bt,r320, bt,rb300, cmcc,rax3000m-emmc,
+huasifei,wh3000-pro, philips,hy3000, sn,r1, supergateway,s20*, umi,uax3000e).
+
+Ported from bl-mt798x-dhcpd ceaf16b834ed ("uboot-mtk-20250711: mmc: mtk-sd:
+increase the minimum bus frequency", Weijie Gao, 2021).
+
+diff --git a/drivers/mmc/mtk-sd.c b/drivers/mmc/mtk-sd.c
+index f7882b64..dca09463 100644
+--- a/drivers/mmc/mtk-sd.c
++++ b/drivers/mmc/mtk-sd.c
+@@ -232,7 +232,7 @@
+ 
+ #define SCLK_CYCLES_SHIFT		20
+ 
+-#define MIN_BUS_CLK			200000
++#define MIN_BUS_CLK			260000
+ 
+ #define CMD_INTS_MASK	\
+ 	(MSDC_INT_CMDRDY | MSDC_INT_RSPCRCERR | MSDC_INT_CMDTMO)
