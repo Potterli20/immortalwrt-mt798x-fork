@@ -1,0 +1,34 @@
+env_mtd_load() releases mtd_env on its error path even when setup_mtd_device()
+never assigned it. put_mtd_device() decrements mtd->usecount and BUG_ON()s on
+a garbage pointer, so a failing get_mtd_device_nm() - exactly the situation
+512-env-mtd-heal-stale-layout.patch is meant to recover from - crashes the
+bootloader instead of falling through to the compiled default layout.
+
+Initialise mtd_env to NULL and only release it when a device was obtained.
+
+Ported from bl-mt798x-dhcpd fa402dbb7c49 ("uboot-2025: fix env mtd.c wild
+pointer cause of mtd_env set null").
+
+diff --git a/env/mtd.c b/env/mtd.c
+index b26ee809..4b3886c0 100644
+--- a/env/mtd.c
++++ b/env/mtd.c
+@@ -141,7 +141,7 @@ done:
+ 
+ static int env_mtd_load(void)
+ {
+-	struct mtd_info *mtd_env;
++	struct mtd_info *mtd_env = NULL;
+ 	char *buf, *tmp;
+ 	size_t ret_len;
+ 	int remaining;
+@@ -190,7 +190,8 @@ static int env_mtd_load(void)
+ 		gd->env_valid = ENV_VALID;
+ 
+ out:
+-	put_mtd_device(mtd_env);
++	if (mtd_env)
++		put_mtd_device(mtd_env);
+ 
+ 	free(buf);
+ 
