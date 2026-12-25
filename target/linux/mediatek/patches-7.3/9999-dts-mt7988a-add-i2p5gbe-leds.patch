@@ -1,0 +1,43 @@
+arm64: dts: mediatek: mt7988a: restore i2p5gbe LED nodes
+
+186-arm64-dts-mt7988a-complete-dtsi was reduced to the crypto node during the
+7.3 port, which dropped the leds subnode of the internal 2.5G PHY. Six of our
+own mt7988d board dts files still reference &i2p5gbe_led0, so dtc aborts with
+"Label or path i2p5gbe_led0 not found".
+
+Restore the 6.12 definition (i2p5gbe_led0/i2p5gbe_led1 under int_2p5g_phy) and
+the <dt-bindings/leds/common.h> include it needs for LED_FUNCTION_LAN.
+
+--- a/arch/arm64/boot/dts/mediatek/mt7988a.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt7988a.dtsi
+@@ -2,6 +2,7 @@
+ 
+ #include <dt-bindings/clock/mediatek,mt7988-clk.h>
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
++#include <dt-bindings/leds/common.h>
+ #include <dt-bindings/phy/phy.h>
+ #include <dt-bindings/pinctrl/mt65xx.h>
+ #include <dt-bindings/power/mt7988-power.h>
+@@ -1184,6 +1185,22 @@
+ 					compatible = "ethernet-phy-ieee802.3-c45";
+ 					reg = <15>;
+ 					status = "disabled";
++					leds {
++						#address-cells = <1>;
++						#size-cells = <0>;
++
++						i2p5gbe_led0: i2p5gbe-led0@0 {
++							reg = <0>;
++							function = LED_FUNCTION_LAN;
++							status = "disabled";
++						};
++
++						i2p5gbe_led1: i2p5gbe-led1@1 {
++							reg = <1>;
++							function = LED_FUNCTION_LAN;
++							status = "disabled";
++						};
++					};
+ 				};
+ 			};
+ 		};

@@ -61,3 +61,21 @@ v1: Initial 3B/4B calibration fix.
  
  	info = spi_nor_get_flash_info(nor, name);
  	if (IS_ERR(info))
+--- a/drivers/mtd/spi-nor/core.c
++++ b/drivers/mtd/spi-nor/core.c
+@@ -3675,6 +3675,15 @@
+ 	return 0;
+ }
+ 
++static void spi_nor_reset_read(struct spi_nor *nor)
++{
++	nor->reg_proto = SNOR_PROTO_1_1_1;
++	nor->read_proto = SNOR_PROTO_1_1_1;
++	nor->write_proto = SNOR_PROTO_1_1_1;
++	nor->addr_nbytes = 0;
++	nor->read_dummy = 0;
++}
++
+ int spi_nor_scan(struct spi_nor *nor, const char *name,
+ 		 const struct spi_nor_hwcaps *hwcaps)
+ {

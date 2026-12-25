@@ -1,0 +1,43 @@
+arm64: dts: mediatek: mt7981b: add missing node labels
+
+The 7.3 tree carries unlabeled i2c/spi controller nodes in mt7981b.dtsi,
+while the board files reference them (mt7981-rfb.dts uses &i2c0 and &spi0),
+so dtc aborts with "Label or path i2c0 not found".
+
+Restore the labels the 6.12 tree had (i2c0/spi0/spi1) and the i2c0
+clock-div property, which drivers/i2c/busses/i2c-mt65xx.c still reads.
+
+--- a/arch/arm64/boot/dts/mediatek/mt7981b.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt7981b.dtsi
+@@ -219,11 +219,12 @@
+ 			status = "disabled";
+ 		};
+ 
+-		i2c@11007000 {
++		i2c0: i2c@11007000 {
+ 			compatible = "mediatek,mt7981-i2c";
+ 			reg = <0 0x11007000 0 0x1000>,
+ 			      <0 0x10217080 0 0x80>;
+ 			interrupts = <GIC_SPI 136 IRQ_TYPE_LEVEL_HIGH>;
++			clock-div = <1>;
+ 			clocks = <&infracfg CLK_INFRA_I2C0_CK>,
+ 				 <&infracfg CLK_INFRA_AP_DMA_CK>,
+ 				 <&infracfg CLK_INFRA_I2C_MCK_CK>,
+@@ -252,7 +253,7 @@
+ 			status = "disabled";
+ 		};
+ 
+-		spi@1100a000 {
++		spi0: spi@1100a000 {
+ 			compatible = "mediatek,spi-ipm";
+ 			reg = <0 0x1100a000 0 0x1000>;
+ 			interrupts = <GIC_SPI 140 IRQ_TYPE_LEVEL_HIGH>;
+@@ -270,7 +271,7 @@
+ 			status = "disabled";
+ 		};
+ 
+-		spi@1100b000 {
++		spi1: spi@1100b000 {
+ 			compatible = "mediatek,spi-ipm";
+ 			reg = <0 0x1100b000 0 0x1000>;
+ 			interrupts = <GIC_SPI 141 IRQ_TYPE_LEVEL_HIGH>;

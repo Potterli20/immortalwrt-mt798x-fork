@@ -93,11 +93,14 @@ WiFi offloading.
  		};
  
  		switch: switch@15020000 {
-@@ -966,3 +966,4 @@
+@@ -965,6 +1035,7 @@
+ 			#size-cells = <0>;
  			mediatek,ethsys = <&ethsys>;
  			mediatek,infracfg = <&topmisc>;
 +			mediatek,wed = <&wed0>, <&wed1>, <&wed2>;
-  
+ 
+ 			gmac0: mac@0 {
+ 				compatible = "mediatek,eth-mac";
 @@ -1147,6 +1218,72 @@
  			};
  		};

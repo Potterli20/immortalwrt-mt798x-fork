@@ -23,15 +23,7 @@ Signed-off-by: Jianguo Zhang <jianguo.zhang@mediatek.com>
  #include <linux/iopoll.h>
  #include <linux/irq.h>
  #include <linux/irqchip/irq-msi-lib.h>
-@@ -20,6 +22,7 @@
- #include <linux/module.h>
- #include <linux/msi.h>
- #include <linux/of_device.h>
-+#include <linux/of_gpio.h>
- #include <linux/of_pci.h>
- #include <linux/pci.h>
- #include <linux/pci-pwrctrl.h>
-@@ -197,6 +200,8 @@
+@@ -197,6 +199,8 @@
   * @num_clks: PCIe clocks count for this port
   * @max_link_speed: Maximum link speed (PCIe Gen) for this port
   * @num_lanes: Number of PCIe lanes for this port
@@ -40,7 +32,7 @@ Signed-off-by: Jianguo Zhang <jianguo.zhang@mediatek.com>
   * @irq: PCIe controller interrupt number
   * @saved_irq_state: IRQ enable state saved at suspend time
   * @irq_lock: lock protecting IRQ register access
-@@ -219,6 +224,9 @@
+@@ -219,6 +223,9 @@
  	u8 max_link_speed;
  	u8 num_lanes;
  
@@ -50,7 +42,7 @@ Signed-off-by: Jianguo Zhang <jianguo.zhang@mediatek.com>
  	int irq;
  	u32 saved_irq_state;
  	raw_spinlock_t irq_lock;
-@@ -543,6 +551,12 @@
+@@ -543,6 +550,12 @@
  	val |= PCIE_DISABLE_DVFSRC_VLT_REQ;
  	writel_relaxed(val, pcie->base + PCIE_MISC_CTRL_REG);
  
@@ -63,7 +55,7 @@ Signed-off-by: Jianguo Zhang <jianguo.zhang@mediatek.com>
  	mtk_pcie_enable_msi(pcie);
  
  	/* Set PCIe translation windows */
-@@ -971,6 +985,20 @@
+@@ -971,6 +984,20 @@
  			pcie->num_lanes = num_lanes;
  	}
  

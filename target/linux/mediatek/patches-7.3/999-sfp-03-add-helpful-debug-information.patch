@@ -1,50 +1,48 @@
----
-[v2] net: phy: sfp: Fix log-dump logic and remove line-side interface status dump
+net: phy: sfp: log modules that match the quirk list
 
-Add SFP debug messages to info level and add detailed diagnostic
-information:
-- Dump SFP state machine
-- Dump System/Line interface status
-- Dump SFP, PHY, and Host link mode
----
-v2: Fix log-dump logic and remove line-side interface status dump
-v1: enhance logging for SFP module troubleshooting
----
+7.3 port of the MediaTek 999-sfp-03 debug patch, reduced to the quirk-list
+message. The hunk needs `sfp` inside sfp_lookup_quirk(), so the signature and
+the caller update are part of this patch; without them sfp.c does not compile
+("'sfp' undeclared").
 
-From f01b49ae6043e40a1953c8f5ef8951dea225c4a4 Mon Sep 17 00:00:00 2001
-From: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
-Date: Mon, 23 Feb 2026 10:30:52 +0800
-Subject: [PATCH] net: phy: sfp: add helpful debug information
-
-we provide the following information to help users resolve issues
-efficiently:
- - Dump SFP state machine
- - Dump System/Line interface status
- - Dump SFP, PHY, and Host link mode
-If debug messages is too annoying, user can disable it by "dmesg -n 7"
-command.
-
-Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
----
- drivers/net/phy/phylink.c     | 13 +++++++--
- drivers/net/phy/sfp-bus.c     |  3 +++
- drivers/net/phy/sfp.c         | 50 +++++++++++++++++++++++++++++------
- include/linux/mdio/mdio-i2c.h | 16 +++++++++++
- 4 files changed, 72 insertions(+), 10 deletions(-)
+The remaining 6.12 hunks of this patch (phylink.c, sfp-bus.c, the tx
+disable/enable, probe_phy, add_mdio_bus and SM enter/exit messages plus the
+mdio_i2c_proto_type() helper in include/linux/mdio/mdio-i2c.h) are not ported:
+they are pure logging, their 7.3 context drifted, and nothing kept here
+depends on them.
 
 --- a/drivers/net/phy/sfp.c
 +++ b/drivers/net/phy/sfp.c
-@@ -709,5 +709,12 @@
+@@ -665,7 +665,7 @@
+ 	return !strncmp(qs, str, qs_len);
+ }
+ 
+-static const struct sfp_quirk *sfp_lookup_quirk(const struct sfp_eeprom_id *id)
++static const struct sfp_quirk *sfp_lookup_quirk(struct sfp *sfp, const struct sfp_eeprom_id *id)
+ {
+ 	const struct sfp_quirk *q;
+ 	unsigned int i;
+@@ -678,7 +678,14 @@
+ 		if (sfp_match(q->vendor, id->base.vendor_name, vs, false) &&
  		    sfp_match(q->part, id->base.vendor_pn, ps,
  			      q->part_prefix_match))
--			return q;
 +		{
 +			dev_info(sfp->dev,
 +				 "module %.*s %.*s rev %.*s has been found in the quirk list\n",
 +				 (int)sizeof(id->base.vendor_name), id->base.vendor_name,
 +				 (int)sizeof(id->base.vendor_pn), id->base.vendor_pn,
 +				 (int)sizeof(id->base.vendor_rev), id->base.vendor_rev);
-+			return q;
+ 			return q;
 +		}
  
  	return NULL;
+ }
+@@ -2674,7 +2681,7 @@
+ 	else
+ 		sfp->mdio_protocol = MDIO_I2C_NONE;
+ 
+-	sfp->quirk = sfp_lookup_quirk(&id);
++	sfp->quirk = sfp_lookup_quirk(sfp, &id);
+ 
+ 	mutex_lock(&sfp->st_mutex);
+ 	/* Initialise state bits to use from hardware */

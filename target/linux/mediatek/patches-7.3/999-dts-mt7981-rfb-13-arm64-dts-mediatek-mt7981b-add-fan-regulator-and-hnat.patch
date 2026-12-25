@@ -1,0 +1,72 @@
+arm64: dts: mediatek: mt7981b: restore fan, 3.3V regulator and hnat nodes
+
+The 7.3 port dropped the root-node additions of 117-complete-mt7981b-dtsi
+(fan, reg_3p3v) and both halves of
+999-dts-mt7981-rfb-05-arm64-dts-mt7981-add-mtkhnat-driver-support (the base
+hnat node and the reference-board &hnat block), while the board files and
+mt7981b.dtsi itself still reference them:
+
+  * mt7981b.dtsi mmc@11230000 references &reg_3p3v
+  * 20 of our own mt7981 board dts files use &reg_3p3v, 13 use &fan
+  * mt7981b-umi-uax3000e.dts uses &hnat
+
+Restore the 6.12 definitions unchanged.
+
+--- a/arch/arm64/boot/dts/mediatek/mt7981b.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt7981b.dtsi
+@@ -104,6 +104,23 @@
+ 		};
+ 	};
+ 
++	fan: pwm-fan {
++		compatible = "pwm-fan";
++		/* cooling level (0, 1, 2, 3) : (0% duty, 50% duty, 75% duty, 100% duty) */
++		cooling-levels = <0 128 192 255>;
++		#cooling-cells = <2>;
++		status = "disabled";
++	};
++
++	reg_3p3v: regulator-3p3v {
++		compatible = "regulator-fixed";
++		regulator-name = "fixed-3.3V";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		regulator-boot-on;
++		regulator-always-on;
++	};
++
+ 	soc {
+ 		compatible = "simple-bus";
+ 		ranges;
+@@ -618,6 +635,15 @@
+ 			      <0 0x15104c00 0 0x400>;
+ 		};
+ 
++		hnat: hnat@15000000 {
++			compatible = "mediatek,mtk-hnat_v4";
++			reg = <0 0x15100000 0 0x80000>;
++			resets = <&ethsys 0>;
++			reset-names = "mtketh";
++			mtketh-soc = <&eth>;
++			status = "disabled";
++		};
++
+ 		ap2woccif: ap2woccif@151a5000 {
+ 			compatible = "mediatek,ap2woccif";
+ 			reg = <0 0x151a5000 0 0x1000>,
+--- a/arch/arm64/boot/dts/mediatek/mt7981-rfb.dts
++++ b/arch/arm64/boot/dts/mediatek/mt7981-rfb.dts
+@@ -122,6 +122,13 @@
+ 	};
+ };
+ 
++&hnat {
++	mtketh-wan = "eth1";
++	mtketh-lan = "lan";
++	mtketh-max-gmac = <2>;
++	status = "okay";
++};
++
+ &i2c0 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&i2c0_1_pins>;
