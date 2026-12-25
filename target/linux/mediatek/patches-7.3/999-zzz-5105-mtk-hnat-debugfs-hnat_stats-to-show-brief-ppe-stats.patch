@@ -1,6 +1,6 @@
 --- a/drivers/net/ethernet/mediatek/mtk_hnat/hnat_debugfs.c
 +++ b/drivers/net/ethernet/mediatek/mtk_hnat/hnat_debugfs.c
-@@ -2272,6 +2272,61 @@
+@@ -2309,6 +2309,61 @@
  	.release = single_release,
  };
  
@@ -62,7 +62,7 @@
  static int __hnat_setting_read(struct seq_file *m, void *private, u32 ppe_id)
  {
  	struct mtk_hnat *h = hnat_priv;
-@@ -4097,6 +4152,8 @@
+@@ -4133,6 +4188,8 @@
  			    &cpu_reason_fops);
  	debugfs_create_file("hnat_entry", 0444, root, h,
  			    &hnat_entry_fops);

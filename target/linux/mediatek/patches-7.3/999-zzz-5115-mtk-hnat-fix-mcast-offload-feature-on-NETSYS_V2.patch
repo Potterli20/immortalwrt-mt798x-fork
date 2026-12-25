@@ -1,6 +1,6 @@
 --- a/drivers/net/ethernet/mediatek/mtk_hnat/hnat_debugfs.c
 +++ b/drivers/net/ethernet/mediatek/mtk_hnat/hnat_debugfs.c
-@@ -2494,10 +2494,14 @@
+@@ -2531,10 +2531,14 @@
  
  static int mcast_table_dump(struct seq_file *m, void *private)
  {

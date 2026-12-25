@@ -1033,6 +1033,11 @@ struct hnat_neigh_update_event {
 	u8 tbl_family;
 };
 
+struct hnat_roam_work {
+	struct work_struct work;
+	u8 mac[ETH_ALEN];
+};
+
 struct hnat_prot_3t_cfg {
 	u16 ipv4_chk; /* IPv4 protocol check flag */
 	u16 ipv6_chk; /* IPv6 protocol check flag */
@@ -1056,6 +1061,7 @@ struct mtk_hnat {
 	void __iomem *ppe_base[MAX_PPE_NUM];
 	struct foe_entry *foe_table_cpu[MAX_PPE_NUM];
 	dma_addr_t foe_table_dev[MAX_PPE_NUM];
+	unsigned long *foe_bind_bitmap[MAX_PPE_NUM];
 	u8 enable;
 	u8 enable1;
 	struct dentry *root;
@@ -1107,6 +1113,8 @@ struct mtk_hnat {
 	struct hlist_head *foe_flow[MAX_PPE_NUM];
 	struct hnat_prot_3t_cfg prot_3t[MAX_PPE_NUM]; /* for 3-tuple offload */
 	struct hnat_neigh_update neigh_update;
+	atomic64_t hash_collision_cnt[MAX_PPE_NUM];
+	bool hash_collision_en;
 	int fe_irq2;
 };
 
@@ -1567,6 +1575,7 @@ int entry_delete_by_mac(u8 *mac);
 int entry_delete_by_ip(bool is_ipv4, void *addr);
 int entry_delete(u32 ppe_id, int index);
 void __entry_delete(struct foe_entry *entry);
+void foe_bind_bitmap_set(struct foe_entry *entry);
 int entry_mac_cmp(struct foe_entry *entry, u8 *mac, enum entry_cmp_flags flags);
 int entry_ip_cmp(struct foe_entry *entry, bool is_ipv4, void *addr, enum entry_cmp_flags flags);
 int hnat_warm_init(void);

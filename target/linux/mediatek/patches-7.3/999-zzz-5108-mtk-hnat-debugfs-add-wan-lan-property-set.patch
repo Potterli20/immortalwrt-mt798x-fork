@@ -1,6 +1,6 @@
 --- a/drivers/net/ethernet/mediatek/mtk_hnat/hnat_debugfs.c
 +++ b/drivers/net/ethernet/mediatek/mtk_hnat/hnat_debugfs.c
-@@ -2574,6 +2574,171 @@
+@@ -2611,6 +2611,171 @@
  	.release = single_release,
  };
  
@@ -172,7 +172,7 @@
  static ssize_t hnat_ppd_if_write(struct file *file, const char __user *buffer,
  				 size_t count, loff_t *data)
  {
-@@ -4172,6 +4337,12 @@
+@@ -4208,6 +4373,12 @@
  			    &hnat_qos_toggle_fops);
  	debugfs_create_file("hnat_version", 0444, root, h,
  			    &hnat_version_fops);

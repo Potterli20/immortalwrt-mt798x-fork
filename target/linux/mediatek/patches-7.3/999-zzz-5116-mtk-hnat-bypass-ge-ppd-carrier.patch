@@ -1,6 +1,6 @@
 --- a/drivers/net/ethernet/mediatek/mtk_hnat/hnat_nf_hook.c
 +++ b/drivers/net/ethernet/mediatek/mtk_hnat/hnat_nf_hook.c
-@@ -772,11 +772,64 @@
+@@ -775,11 +775,64 @@
  	}
  }
  
@@ -65,7 +65,7 @@
  
  		skb_set_network_header(skb, 0);
  		skb_push(skb, ETH_HLEN);
-@@ -794,11 +847,12 @@
+@@ -797,11 +850,12 @@
  		skb->vlan_proto = htons(ETH_P_8021Q);
  		skb->vlan_tci =
  			(VLAN_CFI_MASK | (in->ifindex & VLAN_VID_MASK));
@@ -81,7 +81,7 @@
  				     in->name, hnat_priv->g_ppdev->name);
  			trace_printk("%s: called from %s successfully\n", __func__, func);
  		}
-@@ -1093,7 +1147,7 @@
+@@ -1096,7 +1150,7 @@
  		skb->dev = hnat_priv->g_ppdev;
  		skb->protocol = htons(ETH_P_IP);
  

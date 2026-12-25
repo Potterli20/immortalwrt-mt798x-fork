@@ -1,6 +1,6 @@
 --- a/drivers/net/ethernet/mediatek/mtk_hnat/hnat_nf_hook.c
 +++ b/drivers/net/ethernet/mediatek/mtk_hnat/hnat_nf_hook.c
-@@ -35,11 +35,11 @@
+@@ -38,11 +38,11 @@
  #include "../mtk_eth_soc.h"
  
  #define do_ge2ext_fast(dev, skb)                                               \
@@ -14,7 +14,7 @@
  	 (skb_hnat_sport(skb) == NR_PDMA_PORT ||                           \
  	  skb_hnat_sport(skb) == NR_QDMA_PORT) &&                       \
  	  ((get_dev_from_index(skb->vlan_tci & VLAN_VID_MASK)) ||   \
-@@ -963,7 +963,7 @@
+@@ -966,7 +966,7 @@
  		skb_hnat_iface(skb) = FOE_MAGIC_GE_LAN;
  	} else if (IS_LAN2(state->in)) {
  		skb_hnat_iface(skb) = FOE_MAGIC_GE_LAN2;
@@ -23,7 +23,7 @@
  		skb_hnat_iface(skb) = FOE_MAGIC_GE_PPD;
  	} else if (IS_EXT(state->in)) {
  		skb_hnat_iface(skb) = FOE_MAGIC_EXT;
-@@ -1263,6 +1263,25 @@
+@@ -1266,6 +1266,25 @@
  	if (!skb)
  		goto drop;
  
@@ -49,7 +49,7 @@
  	if (!is_magic_tag_valid(skb))
  		return NF_ACCEPT;
  
-@@ -1380,6 +1399,25 @@
+@@ -1383,6 +1402,25 @@
  	if (!skb)
  		goto drop;
  
@@ -75,7 +75,7 @@
  	if (!is_magic_tag_valid(skb))
  		return NF_ACCEPT;
  
-@@ -1514,6 +1552,25 @@
+@@ -1517,6 +1555,25 @@
  	if (!skb)
  		goto drop;
  
@@ -101,7 +101,7 @@
  	if (!is_magic_tag_valid(skb))
  		return NF_ACCEPT;
  
-@@ -2870,7 +2927,7 @@
+@@ -2876,7 +2933,7 @@
  			entry.ipv4_hnapt.act_dp |= dev->ifindex & UDF_PINGPONG_IFIDX;
  		}
  	} else if (IS_EXT(dev) && (FROM_GE_PPD(skb) || FROM_GE_LAN_GRP(skb) ||

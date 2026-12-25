@@ -1176,7 +1176,7 @@ static struct socket *hnat_mcast_netlink_open(struct net *net)
 	addr.nl_family = PF_NETLINK;
 	addr.nl_pid = 65536; /*fix me:how to get an unique id?*/
 	addr.nl_groups = RTMGRP_MDB;
-	ret = sock->ops->bind(sock, (struct sockaddr_unsized *)(struct sockaddr *)&addraddr, sizeof(addr));
+	ret = sock->ops->bind(sock, (struct sockaddr_unsized *)&addr, sizeof(addr));
 	if (ret < 0)
 		goto out;
 

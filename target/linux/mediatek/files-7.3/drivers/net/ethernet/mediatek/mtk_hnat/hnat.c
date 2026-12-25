@@ -11,8 +11,10 @@
  *   Copyright (C) 2016-2017 John Crispin <blogic@openwrt.org>
  */
 
+#include <linux/bitmap.h>
 #include <linux/dma-mapping.h>
 #include <linux/delay.h>
+#include <linux/etherdevice.h>
 #include <linux/if.h>
 #include <linux/io.h>
 #include <linux/iopoll.h>
@@ -22,16 +24,14 @@
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/reset.h>
-#include <linux/rtnetlink.h>
-#include <net/netlink.h>
+#include <net/switchdev.h>
 
 #include "nf_hnat_mtk.h"
 #include "hnat.h"
 #include "hnat_api.h"
 
 struct mtk_hnat *hnat_priv;
-static struct socket *_hnat_roam_sock;
-static struct work_struct _hnat_roam_work;
+static struct workqueue_struct *_hnat_roam_wq;
 static struct delayed_work _hnat_flow_entry_teardown_work;
 
 int (*ra_sw_nat_hook_rx)(struct sk_buff *skb) = NULL;
@@ -390,6 +390,22 @@ int entry_ip_cmp(struct foe_entry *entry,
 	return ret;
 }
 
+/* Every path that sets an entry to BIND must call this. */
+void foe_bind_bitmap_set(struct foe_entry *entry)
+{
+	struct foe_entry *table;
+	int i;
+
+	for (i = 0; i < CFG_PPE_NUM; i++) {
+		table = hnat_priv->foe_table_cpu[i];
+		if (table && entry >= table && entry < table + hnat_priv->foe_etry_num) {
+			smp_mb__before_atomic();	/* BIND visible before bit */
+			set_bit(entry - table, hnat_priv->foe_bind_bitmap[i]);
+			return;
+		}
+	}
+}
+
 int entry_delete_by_mac(u8 *mac)
 {
 	struct foe_entry *entry = NULL;
@@ -403,12 +419,20 @@ int entry_delete_by_mac(u8 *mac)
 	}
 
 	for (i = 0; i < CFG_PPE_NUM; i++) {
-		entry = hnat_priv->foe_table_cpu[i];
 		cnt = 0;
-		for (index = 0; index < hnat_priv->foe_etry_num; entry++, index++) {
-			if (entry->bfib1.state == BIND &&
-			    entry_mac_cmp(entry, mac, ENTRY_CMP_ANY)) {
+		for_each_set_bit(index, hnat_priv->foe_bind_bitmap[i], hnat_priv->foe_etry_num) {
+			entry = hnat_priv->foe_table_cpu[i] + index;
+			if (entry->bfib1.state != BIND) {
+				clear_bit(index, hnat_priv->foe_bind_bitmap[i]);
+				smp_mb__after_atomic();	/* clear before re-check state */
+				if (entry->bfib1.state != BIND)
+					continue;
+				set_bit(index, hnat_priv->foe_bind_bitmap[i]);
+			}
+			if (entry_mac_cmp(entry, mac, ENTRY_CMP_ANY)) {
 				spin_lock_bh(&hnat_priv->entry_lock);
+				clear_bit(index, hnat_priv->foe_bind_bitmap[i]);
+				smp_mb__after_atomic();	/* clear before INVALID */
 				__entry_delete(entry);
 				spin_unlock_bh(&hnat_priv->entry_lock);
 				if (debug_level >= 2)
@@ -530,87 +554,85 @@ static int entry_delete_by_bssid_wcid(u32 wdma_idx, u16 bssid, u16 wcid)
 	return ret;
 }
 
-static void hnat_roam_handler(struct work_struct *work)
+static void hnat_roam_work_handler(struct work_struct *work)
 {
-	struct kvec iov;
-	struct msghdr msg;
-	struct nlmsghdr *nlh;
-	struct ndmsg *ndm;
-	struct nlattr *nla;
-	u8 rcv_buf[512];
-	int len;
+	struct hnat_roam_work *roam = container_of(work, struct hnat_roam_work, work);
 
-	if (!_hnat_roam_sock)
-		return;
-
-	iov.iov_base = rcv_buf;
-	iov.iov_len = sizeof(rcv_buf);
-	memset(&msg, 0, sizeof(msg));
-	msg.msg_namelen = sizeof(struct sockaddr_nl);
-
-	len = kernel_recvmsg(_hnat_roam_sock, &msg, &iov, 1, iov.iov_len, 0);
-	if (len <= 0)
-		goto out;
-
-	nlh = (struct nlmsghdr *)rcv_buf;
-	if (!NLMSG_OK(nlh, len) || nlh->nlmsg_type != RTM_NEWNEIGH)
-		goto out;
-
-	len = nlh->nlmsg_len - NLMSG_HDRLEN;
-	ndm = (struct ndmsg *)NLMSG_DATA(nlh);
-	if (ndm->ndm_family != PF_BRIDGE)
-		goto out;
-
-	nla = (struct nlattr *)((u8 *)ndm + sizeof(struct ndmsg));
-	len -= NLMSG_LENGTH(sizeof(struct ndmsg));
-	while (nla_ok(nla, len)) {
-		if (nla_type(nla) == NDA_LLADDR)
-			entry_delete_by_mac(nla_data(nla));
-		nla = nla_next(nla, &len);
-	}
-
-out:
-	schedule_work(&_hnat_roam_work);
+	entry_delete_by_mac(roam->mac);
+	kfree(roam);
 }
+
+/* br_fdb_update() emits SWITCHDEV_FDB_DEL_TO_DEVICE with the stale port before
+ * it repoints fdb->dst, so this fires on every bridge FDB roam. Called in
+ * atomic context: the work item does the table walk.
+ */
+static int hnat_roam_switchdev_event(struct notifier_block *nb,
+				     unsigned long event, void *ptr)
+{
+	struct switchdev_notifier_fdb_info *fdb_info = ptr;
+	struct hnat_roam_work *roam;
+	struct net_device *dev;
+
+	if (event != SWITCHDEV_FDB_DEL_TO_DEVICE)
+		return NOTIFY_DONE;
+
+	dev = switchdev_notifier_info_to_dev(ptr);
+	if (!dev || !net_eq(dev_net(dev), &init_net) ||
+	    netif_is_bridge_master(dev))
+		return NOTIFY_DONE;
+
+	if (fdb_info->is_local || !is_valid_ether_addr(fdb_info->addr))
+		return NOTIFY_DONE;
+
+	if (debug_level >= 2)
+		pr_info("[%s]: fdb del mac=%pM port=%s\n",
+			__func__, fdb_info->addr, dev->name);
+
+	roam = kmalloc(sizeof(*roam), GFP_ATOMIC);
+	if (!roam)
+		return NOTIFY_DONE;
+
+	ether_addr_copy(roam->mac, fdb_info->addr);
+	INIT_WORK(&roam->work, hnat_roam_work_handler);
+	queue_work(_hnat_roam_wq, &roam->work);
+
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block hnat_roam_switchdev_nb = {
+	.notifier_call = hnat_roam_switchdev_event,
+};
 
 static int hnat_roaming_enable(void)
 {
-	struct socket *sock = NULL;
-	struct sockaddr_nl addr;
 	int ret;
 
-	INIT_WORK(&_hnat_roam_work, hnat_roam_handler);
+	/* serialize the roaming work */
+	_hnat_roam_wq = alloc_ordered_workqueue("hnat_roam", 0);
+	if (!_hnat_roam_wq)
+		return -ENOMEM;
 
-	ret = sock_create_kern(&init_net, AF_NETLINK, SOCK_RAW, NETLINK_ROUTE, &sock);
-	if (ret < 0)
-		goto out;
+	ret = register_switchdev_notifier(&hnat_roam_switchdev_nb);
+	if (ret) {
+		destroy_workqueue(_hnat_roam_wq);
+		_hnat_roam_wq = NULL;
+		return ret;
+	}
 
-	_hnat_roam_sock = sock;
-
-	addr.nl_family = AF_NETLINK;
-	addr.nl_pad = 0;
-	addr.nl_pid = 65534;
-	addr.nl_groups = 1 << (RTNLGRP_NEIGH - 1);
-	ret = kernel_bind(sock, (struct sockaddr_unsized *)&addr, sizeof(addr));
-	if (ret < 0)
-		goto out;
-
-	schedule_work(&_hnat_roam_work);
 	pr_info("hnat roaming work enable\n");
 
 	return 0;
-out:
-	if (sock)
-		sock_release(sock);
-
-	return ret;
 }
 
 static void hnat_roaming_disable(void)
 {
-	if (_hnat_roam_sock)
-		sock_release(_hnat_roam_sock);
-	_hnat_roam_sock = NULL;
+	if (!_hnat_roam_wq)
+		return;
+
+	unregister_switchdev_notifier(&hnat_roam_switchdev_nb);
+	/* flushes any work still queued */
+	destroy_workqueue(_hnat_roam_wq);
+	_hnat_roam_wq = NULL;
 	pr_info("hnat roaming work disable\n");
 }
 
@@ -1293,6 +1315,10 @@ static int hnat_start(u32 ppe_id)
 	dev_info(hnat_priv->dev, "PPE%d entry number = %d\n",
 		 ppe_id, hnat_priv->foe_etry_num);
 
+	hnat_priv->foe_bind_bitmap[ppe_id] = bitmap_zalloc(hnat_priv->foe_etry_num, GFP_KERNEL);
+	if (!hnat_priv->foe_bind_bitmap[ppe_id])
+		return -ENOMEM;	/* freed by hnat_stop() via probe err_out */
+
 	writel(hnat_priv->foe_table_dev[ppe_id], hnat_priv->ppe_base[ppe_id] + PPE_TB_BASE);
 	memset(hnat_priv->foe_table_cpu[ppe_id], 0, foe_table_sz);
 
@@ -1421,6 +1447,8 @@ static int hnat_stop(u32 ppe_id)
 				  hnat_priv->foe_table_cpu[ppe_id],
 				  hnat_priv->foe_table_dev[ppe_id]);
 	hnat_priv->foe_table_cpu[ppe_id] = NULL;
+	bitmap_free(hnat_priv->foe_bind_bitmap[ppe_id]);
+	hnat_priv->foe_bind_bitmap[ppe_id] = NULL;
 	writel(0, hnat_priv->ppe_base[ppe_id] + PPE_TB_BASE);
 
 	if (hnat_priv->data->per_flow_accounting) {
@@ -1560,6 +1588,7 @@ int hnat_warm_init(void)
 			hnat_priv->foe_etry_num * sizeof(struct foe_entry);
 		writel(hnat_priv->foe_table_dev[ppe_id],
 		       hnat_priv->ppe_base[ppe_id] + PPE_TB_BASE);
+		bitmap_zero(hnat_priv->foe_bind_bitmap[ppe_id], hnat_priv->foe_etry_num);
 		memset(hnat_priv->foe_table_cpu[ppe_id], 0, foe_table_sz);
 
 		if (hnat_priv->data->version == MTK_HNAT_V1_1)
