@@ -10,6 +10,19 @@ v1: Move openwrt-master files to openwrt-25.12 branch after OpenWrt official
 
 --- a/arch/arm64/boot/dts/mediatek/mt7988a.dtsi
 +++ b/arch/arm64/boot/dts/mediatek/mt7988a.dtsi
+@@ -4,4 +4,5 @@
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
+ #include <dt-bindings/phy/phy.h>
+ #include <dt-bindings/pinctrl/mt65xx.h>
++#include <dt-bindings/power/mt7988-power.h>
+ #include <dt-bindings/reset/mediatek,mt7988-resets.h>
+@@ -785,5 +785,6 @@
+ 			compatible = "mediatek,mt7988-topmisc", "syscon",
+ 				     "mediatek,mt7988-power-controller";
+ 			reg = <0 0x11d10000 0 0x10000>;
++			#power-domain-cells = <1>;
+ 		};
+ 
 @@ -1064,14 +1064,44 @@
  		eth_sram: sram@15400000 {
  			compatible = "mmio-sram";
