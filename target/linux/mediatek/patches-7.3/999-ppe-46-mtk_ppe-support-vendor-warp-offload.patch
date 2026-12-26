@@ -1,0 +1,258 @@
+[v1] net: ethernet: mediatek: add PPE offload path for vendor WARP
+
+Ported from the 6.12 tree's 999-ppe-46 (padavanonly openwrt-25.12-flowoffload-mtwifi),
+adapted to Linux 7.3's upstream mtk_eth_soc/mtk_ppe_offload lifecycle and
+net_device_path API. The vendor 999-ppe-04 internal-QoS infrastructure is not
+on 7.3, so a CONFIG_NET_MEDIATEK_PPE_WARP-guarded struct flow_offload *flow
+field is carried on struct flow_cls_offload (set in nf_flow_offload_init())
+and the flow queue is derived from flow->ct->mark under CONFIG_NF_CONNTRACK_MARK
+instead of eth->qos_toggle / mtk_flow_get_ct_mark(). Non-WARP builds are unaffected.
+
+Vendor WARP does not use native WED flow references, so the PPE needs its own
+bridge: the WiFi driver stores {entry, reason, magic} in the skb headroom of
+recycled frames, the SoC driver publishes its PPE instance under RCU for the RX
+path, and flow installation is allowed without WED. CONFIG_NET_MEDIATEK_PPE_WARP
+is mutually exclusive with CONFIG_NET_MEDIATEK_SOC_WED; the latter gains a prompt
+so that "# CONFIG_NET_MEDIATEK_SOC_WED is not set" is honored by kconfig.
+EXPORT_SYMBOL (not _GPL) is deliberate: mt_wifi is a Proprietary module.
+
+---
+--- a/drivers/net/ethernet/mediatek/Kconfig
++++ b/drivers/net/ethernet/mediatek/Kconfig
+@@ -9,7 +9,12 @@
+ 
+ config NET_MEDIATEK_SOC_WED
+ 	depends on ARCH_MEDIATEK || COMPILE_TEST
+-	def_bool NET_MEDIATEK_SOC != n
++	bool "MediaTek Wireless Ethernet Dispatch support"
++	default y if NET_MEDIATEK_SOC != n
++
++config NET_MEDIATEK_PPE_WARP
++	bool "MediaTek PPE with vendor WARP"
++	depends on NET_MEDIATEK_SOC && !NET_MEDIATEK_SOC_WED
+ 
+ config NET_MEDIATEK_SOC
+ 	tristate "MediaTek SoC Gigabit Ethernet support"
+--- /dev/null
++++ b/include/linux/mtk_ppe_wifi.h
+@@ -0,0 +1,31 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _LINUX_MTK_PPE_WIFI_H
++#define _LINUX_MTK_PPE_WIFI_H
++
++#include <linux/skbuff.h>
++
++#define MTK_WARP_RX_MAGIC 0x78
++
++struct mtk_warp_rx_meta {
++	u16 entry;
++	u8 reason;
++	u8 magic;
++};
++
++/* Only the RX descriptor owner may write the reserved headroom. */
++static inline bool mtk_warp_rx_writable(struct sk_buff *skb)
++{
++	return skb_headroom(skb) >= sizeof(struct mtk_warp_rx_meta) &&
++	       !skb_shared(skb) && !skb_cloned(skb);
++}
++
++static inline void mtk_warp_rx_save(struct sk_buff *skb, u16 entry, u8 reason)
++{
++	struct mtk_warp_rx_meta meta = { entry, reason, MTK_WARP_RX_MAGIC };
++
++	if (mtk_warp_rx_writable(skb))
++		memcpy(skb->head, &meta, sizeof(meta));
++}
++
++void mtk_ppe_wifi_rx_check(struct sk_buff *skb);
++#endif
+--- a/drivers/net/ethernet/mediatek/mtk_ppe_offload.c
++++ b/drivers/net/ethernet/mediatek/mtk_ppe_offload.c
+@@ -8,6 +8,10 @@
+ #include <linux/ip.h>
+ #include <linux/ipv6.h>
+ #include <net/flow_offload.h>
++#ifdef CONFIG_NET_MEDIATEK_PPE_WARP
++#include <net/netfilter/nf_conntrack.h>
++#include <net/netfilter/nf_flow_table.h>
++#endif
+ #include <net/pkt_cls.h>
+ #include <net/dsa.h>
+ #include "mtk_eth_soc.h"
++++ b/drivers/net/ethernet/mediatek/mtk_ppe_offload.c
+@@ -101,7 +101,8 @@
+ 	if (!dev)
+ 		return -ENODEV;
+ 
+-	if (!IS_ENABLED(CONFIG_NET_MEDIATEK_SOC_WED))
++	if (!IS_ENABLED(CONFIG_NET_MEDIATEK_SOC_WED) &&
++	    !IS_ENABLED(CONFIG_NET_MEDIATEK_PPE_WARP))
+ 		return -1;
+ 
+ 	ether_addr_copy(ctx.daddr, addr);
+@@ -224,7 +225,9 @@
+ 		} else {
+ 			pse_port = 3;
+ 		}
+-		*wed_index = info.wdma_idx;
++		/* WARP owns DMA independently of native WED flow references. */
++		if (!IS_ENABLED(CONFIG_NET_MEDIATEK_PPE_WARP))
++			*wed_index = info.wdma_idx;
+ 		goto out;
+ 	}
+ 
+@@ -494,6 +497,17 @@
+ 	if (err)
+ 		return err;
+ 
++	if (IS_ENABLED(CONFIG_NET_MEDIATEK_PPE_WARP) && f->flow && f->flow->ct) {
++#if IS_ENABLED(CONFIG_NF_CONNTRACK_MARK)
++		u32 ct_mark = READ_ONCE(f->flow->ct->mark);
++
++		mtk_foe_entry_set_queue(eth, &foe,
++					ct_mark & MTK_QDMA_QUEUE_MASK);
++#else
++		mtk_foe_entry_set_queue(eth, &foe, 0);
++#endif
++	}
++
+ 	if (wed_index >= 0 && (err = mtk_wed_flow_add(wed_index)) < 0)
+ 		return err;
+ 
+--- a/drivers/net/ethernet/mediatek/mtk_eth_soc.c
++++ b/drivers/net/ethernet/mediatek/mtk_eth_soc.c
+@@ -37,6 +37,44 @@
+ #include "mtk_hnat/nf_hnat_mtk.h"
+ #endif
+ 
++#ifdef CONFIG_NET_MEDIATEK_PPE_WARP
++#include <linux/mtk_ppe_wifi.h>
++
++static struct mtk_ppe __rcu *wifi_ppe0;
++
++static void mtk_wifi_ppe_set(struct mtk_ppe *ppe)
++{
++	rcu_assign_pointer(wifi_ppe0, ppe);
++	if (!ppe)
++		synchronize_rcu();
++}
++
++void mtk_ppe_wifi_rx_check(struct sk_buff *skb)
++{
++	struct mtk_warp_rx_meta meta;
++	struct mtk_ppe *ppe;
++
++	if (!skb->dev || !skb_mac_header_was_set(skb) ||
++	    skb_mac_header(skb) < skb->head + sizeof(meta) ||
++	    skb_mac_header(skb) + ETH_HLEN > skb->data)
++		return;
++
++	memcpy(&meta, skb->head, sizeof(meta));
++	if (meta.magic != MTK_WARP_RX_MAGIC ||
++	    meta.reason != MTK_PPE_CPU_REASON_HIT_UNBIND_RATE_REACHED)
++		return;
++
++	rcu_read_lock();
++	ppe = rcu_dereference(wifi_ppe0);
++	if (ppe)
++		mtk_ppe_check_skb(ppe, skb, meta.entry);
++	rcu_read_unlock();
++}
++EXPORT_SYMBOL(mtk_ppe_wifi_rx_check);
++#else
++static inline void mtk_wifi_ppe_set(struct mtk_ppe *ppe) {}
++#endif
++
+ static int mtk_msg_level = -1;
+ module_param_named(msg_level, mtk_msg_level, int, 0);
+ MODULE_PARM_DESC(msg_level, "Message level (-1=defaults,0=none,...,16=all)");
+@@ -2473,8 +2511,10 @@
+ 		}
+ 
+ #if !defined(CONFIG_NET_MEDIATEK_HNAT) && !defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
+-		if (reason == MTK_PPE_CPU_REASON_HIT_UNBIND_RATE_REACHED)
++		if (reason == MTK_PPE_CPU_REASON_HIT_UNBIND_RATE_REACHED) {
++			mtk_wifi_ppe_set(eth->ppe[ppe_idx]);
+ 			mtk_ppe_check_skb(eth->ppe[ppe_idx], skb, hash);
++		}
+ #endif
+ 
+ 		/* set to Rx PPD */
+@@ -4691,6 +4731,7 @@
+ 	mtk_free_dev(eth);
+ 	cancel_work_sync(&eth->pending_work);
+ 	cancel_delayed_work_sync(&eth->reset.monitor_work);
++	mtk_wifi_ppe_set(NULL);
+ 
+ 	return 0;
+ }
+@@ -5535,6 +5576,7 @@
+ 	}
+ 
+ 	platform_set_drvdata(pdev, eth);
++	mtk_wifi_ppe_set(eth->ppe[0]);
+ 	schedule_delayed_work(&eth->reset.monitor_work,
+ 			      MTK_DMA_MONITOR_TIMEOUT);
+ 
+@@ -5549,6 +5591,7 @@
+ 	 * the frame-engine reset worker, which takes rtnl and drives the
+ 	 * hardware; cancel it before anything below is torn down.
+ 	 */
++	mtk_wifi_ppe_set(NULL);
+ 	cancel_work_sync(&eth->pending_work);
+ 	if (eth->dummy_dev) {
+ 		netif_napi_del(&eth->tx_napi);
+@@ -5588,6 +5631,7 @@
+ 
+ 	mtk_wed_exit();
+ 	mtk_hw_deinit(eth);
++	mtk_wifi_ppe_set(NULL);
+ 
+ 	netif_napi_del(&eth->tx_napi);
+ 	netif_napi_del(&eth->rx_napi);
+--- a/include/net/flow_offload.h
++++ b/include/net/flow_offload.h
+@@ -696,6 +696,9 @@
+ 	enum flow_cls_command command;
+ 	bool use_act_stats;
+ 	unsigned long cookie;
++#ifdef CONFIG_NET_MEDIATEK_PPE_WARP
++	struct flow_offload *flow;
++#endif
+ 	struct flow_rule *rule;
+ 	struct flow_stats stats;
+ 	u32 classid;
+--- a/net/netfilter/nf_flow_table_offload.c
++++ b/net/netfilter/nf_flow_table_offload.c
+@@ -886,11 +886,17 @@
+ }
+ 
+ static void nf_flow_offload_init(struct flow_cls_offload *cls_flow,
++#ifdef CONFIG_NET_MEDIATEK_PPE_WARP
++				 struct flow_offload *flow,
++#endif
+ 				 __be16 proto, int priority,
+ 				 enum flow_cls_command cmd,
+ 				 const struct flow_offload_tuple *tuple,
+ 				 struct netlink_ext_ack *extack)
+ {
++#ifdef CONFIG_NET_MEDIATEK_PPE_WARP
++	cls_flow->flow = flow;
++#endif
+ 	cls_flow->common.protocol = proto;
+ 	cls_flow->common.prio = priority;
+ 	cls_flow->common.extack = extack;
+@@ -912,7 +918,11 @@
+ 	__be16 proto = ETH_P_ALL;
+ 	int err, i = 0;
+ 
+-	nf_flow_offload_init(&cls_flow, proto, priority, cmd,
++	nf_flow_offload_init(&cls_flow,
++#ifdef CONFIG_NET_MEDIATEK_PPE_WARP
++			     flow,
++#endif
++			     proto, priority, cmd,
+ 			     &flow->tuplehash[dir].tuple, &extack);
+ 	if (cmd == FLOW_CLS_REPLACE)
+ 		cls_flow.rule = flow_rule->rule;
