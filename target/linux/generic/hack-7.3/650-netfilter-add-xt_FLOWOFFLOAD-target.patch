@@ -45,7 +45,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  obj-$(CONFIG_NETFILTER_XT_TARGET_LED) += xt_LED.o
 --- /dev/null
 +++ b/net/netfilter/xt_FLOWOFFLOAD.c
-@@ -0,0 +1,713 @@
+@@ -0,0 +1,714 @@
 +/*
 + * Copyright (C) 2018-2021 Felix Fietkau <nbd@nbd.name>
 + *
@@ -757,6 +757,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
 +}
 +
 +MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Netfilter hardware flow offload target");
 +module_init(xt_flowoffload_tg_init);
 +module_exit(xt_flowoffload_tg_exit);
 --- a/net/netfilter/nf_flow_table_core.c
