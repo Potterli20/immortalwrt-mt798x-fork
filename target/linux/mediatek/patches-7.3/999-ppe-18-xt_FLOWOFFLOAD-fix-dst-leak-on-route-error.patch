@@ -1,0 +1,48 @@
+---
+[v1] netfilter: fix ip_dst memory leak in xt_FLOWOFFLOAD route error path
+
+When nf_dev_forward_path fails after dst_hold_safe() + nf_route(), the
+two dst references held in route->tuple[] were leaked, causing ip_dst OOM
+under a high number of WiFi STA connections. Only the error-path hunk of
+6.12's 999-ppe-18 is needed on 7.3: flow_offload_fill_route() already
+consumes/releases the dst references on the success path.
+---
+
+From ee392375fccb82bd64cd23bcf325a46d6d83d7a3 Mon Sep 17 00:00:00 2001
+From: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
+Date: Wed, 24 Sep 2025 12:58:26 +0800
+Subject: [PATCH] netfilter: fix memory leak issue for the xt_FLOWOFFLOAD
+
+Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
+---
+ net/netfilter/xt_FLOWOFFLOAD.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+--- a/net/netfilter/xt_FLOWOFFLOAD.c
++++ b/net/netfilter/xt_FLOWOFFLOAD.c
+@@ -597,20 +597,22 @@
+ 		return -ENOENT;
+ 	}
+ 
+ 	nf_default_forward_path(route, this_dst, dir, devs);
+ 	nf_default_forward_path(route, other_dst, !dir, devs);
+ 
+ 	if (route->tuple[dir].xmit_type == FLOW_OFFLOAD_XMIT_NEIGH &&
+ 	    route->tuple[!dir].xmit_type == FLOW_OFFLOAD_XMIT_NEIGH) {
+-		if (nf_dev_forward_path(skb, route, ct, dir, devs))
+-			return -ENOENT;
+-		if (nf_dev_forward_path(skb, route, ct, !dir, devs))
++		if (nf_dev_forward_path(skb, route, ct, dir, devs) ||
++		    nf_dev_forward_path(skb, route, ct, !dir, devs)) {
++			dst_release(route->tuple[dir].dst);
++			dst_release(route->tuple[!dir].dst);
+ 			return -ENOENT;
++		}
+ 	}
+ 
+ 	return 0;
+ }
+ 
+ static int
+ xt_flowoffload_route_bridging(struct sk_buff *skb, const struct nf_conn *ct,
+ 			      const struct xt_action_param *par,
