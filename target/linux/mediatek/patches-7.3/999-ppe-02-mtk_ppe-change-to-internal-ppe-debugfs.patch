@@ -1,0 +1,187 @@
+---
+[v1] net: ethernet: mtk_ppe: change to internal PPE debugfs
+
+Without this patch, users cannot get the Bind or Unbind entries with a
+single debug command. Adapted from 6.12's 999-ppe-02 + 999-eth-41 to
+kernel 7.3's mtk_ppe.c/h/debugfs.c and mtk_eth_soc.c, so the internal
+debugfs is actually wired into mtk_probe().
+---
+
+From b325bbc1cf3caf4b26f8b2ccdb45c0b6c534a7d2 Mon Sep 17 00:00:00 2001
+From: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
+Date: Wed, 24 Sep 2025 12:02:44 +0800
+Subject: [PATCH] net: ethernet: mtk_ppe: change to internal ppe debugfs
+
+Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
+---
+ drivers/net/ethernet/mediatek/mtk_eth_soc.c | 4 ++++
+ drivers/net/ethernet/mediatek/mtk_ppe.c | 1 +
+ drivers/net/ethernet/mediatek/mtk_ppe.h | 2 +
+ drivers/net/ethernet/mediatek/mtk_ppe_debugfs.c | 62 +++++++++++++++++++++++++++
+ 4 files changed, 67 insertions(+)
+
+--- a/drivers/net/ethernet/mediatek/mtk_eth_soc.c
++++ b/drivers/net/ethernet/mediatek/mtk_eth_soc.c
+@@ -5535,16 +5535,20 @@
+ 				err = -ENOMEM;
+ 				goto err_deinit_ppe;
+ 			}
+ 			err = mtk_eth_offload_init(eth, i);
+ 
+ 			if (err)
+ 				goto err_deinit_ppe;
+ 		}
++
++		err = mtk_ppe_internal_debugfs_init(eth);
++		if (err)
++			goto err_deinit_ppe;
+ 	}
+ #endif
+ 
+ 	/* we run 2 devices on the same DMA ring so we need a dummy device
+ 	 * for NAPI to work. Allocate it before registering the netdevs so a
+ 	 * concurrent ndo_open (e.g. netifd bringing the first netdev up the
+ 	 * instant it is registered) never observes eth->dummy_dev == NULL in
+ 	 * mtk_dma_init() -> mtk_rx_alloc() -> __xdp_rxq_info_reg() (net/core/xdp.c
+--- a/drivers/net/ethernet/mediatek/mtk_ppe.c
++++ b/drivers/net/ethernet/mediatek/mtk_ppe.c
+@@ -900,16 +900,17 @@
+ 	rhashtable_init(&ppe->l2_flows, &mtk_flow_l2_ht_params);
+ 
+ 	/* need to allocate a separate device, since it PPE DMA access is
+ 	 * not coherent.
+ 	 */
+ 	ppe->base = base;
+ 	ppe->eth = eth;
+ 	ppe->dev = dev;
++	ppe->index = index;
+ 	ppe->version = eth->soc->offload_version;
+ 	ppe->accounting = accounting;
+ 
+ 	foe = dmam_alloc_coherent(ppe->dev,
+ 				  MTK_PPE_ENTRIES * soc->foe_entry_size,
+ 				  &ppe->foe_phys, GFP_KERNEL);
+ 	if (!foe)
+ 		goto err_free_l2_flows;
+--- a/drivers/net/ethernet/mediatek/mtk_ppe.h
++++ b/drivers/net/ethernet/mediatek/mtk_ppe.h
+@@ -323,16 +323,17 @@
+ 	u64	bytes;
+ 	u64	packets;
+ };
+ 
+ struct mtk_ppe {
+ 	struct mtk_eth *eth;
+ 	struct device *dev;
+ 	void __iomem *base;
++	int index;
+ 	int version;
+ 	char dirname[5];
+ 	bool accounting;
+ 
+ 	void *foe_table;
+ 	dma_addr_t foe_phys;
+ 
+ 	struct mtk_mib_entry *mib_table;
+@@ -399,12 +400,13 @@
+ int mtk_foe_entry_set_wdma(struct mtk_eth *eth, struct mtk_foe_entry *entry,
+ 			   int wdma_idx, int txq, int bss, int wcid,
+ 			   bool amsdu_en);
+ int mtk_foe_entry_set_queue(struct mtk_eth *eth, struct mtk_foe_entry *entry,
+ 			    unsigned int queue);
+ int mtk_foe_entry_commit(struct mtk_ppe *ppe, struct mtk_flow_entry *entry);
+ void mtk_foe_entry_clear(struct mtk_ppe *ppe, struct mtk_flow_entry *entry);
+ int mtk_ppe_debugfs_init(struct mtk_ppe *ppe, int index);
++int mtk_ppe_internal_debugfs_init(struct mtk_eth *eth);
+ void mtk_foe_entry_get_stats(struct mtk_ppe *ppe, struct mtk_flow_entry *entry,
+ 			     int *idle);
+ 
+ #endif
+--- a/drivers/net/ethernet/mediatek/mtk_ppe_debugfs.c
++++ b/drivers/net/ethernet/mediatek/mtk_ppe_debugfs.c
+@@ -121,16 +121,18 @@
+ 		case MTK_PPE_PKT_TYPE_IPV6_ROUTE_3T:
+ 		case MTK_PPE_PKT_TYPE_IPV6_6RD:
+ 			ai.src = &entry->ipv6.src_ip;
+ 			ai.dest = &entry->ipv6.dest_ip;
+ 			ai.ipv6 = true;
+ 			break;
+ 		}
+ 
++		seq_printf(m, " ppe=%d", ppe->index);
++
+ 		seq_printf(m, " orig=");
+ 		mtk_print_addr_info(m, &ai);
+ 
+ 		switch (type) {
+ 		case MTK_PPE_PKT_TYPE_IPV4_HNAPT:
+ 		case MTK_PPE_PKT_TYPE_IPV4_DSLITE:
+ 			ai.src_port = &entry->ipv4.new.src_port;
+ 			ai.dest_port = &entry->ipv4.new.dest_port;
+@@ -188,8 +190,66 @@
+ 	snprintf(ppe->dirname, sizeof(ppe->dirname), "ppe%d", index);
+ 
+ 	root = debugfs_create_dir(ppe->dirname, NULL);
+ 	debugfs_create_file("entries", S_IRUGO, root, ppe, &mtk_ppe_debugfs_foe_all_fops);
+ 	debugfs_create_file("bind", S_IRUGO, root, ppe, &mtk_ppe_debugfs_foe_bind_fops);
+ 
+ 	return 0;
+ }
++
++static int
++mtk_ppe_internal_debugfs_foe_all_show(struct seq_file *m, void *private)
++{
++	struct mtk_eth *eth = m->private;
++	void *backup;
++	int i;
++
++	backup = m->private;
++	for (i = 0; i < eth->soc->ppe_num; i++) {
++		if (!eth->ppe[i])
++			continue;
++
++		m->private = eth->ppe[i];
++		mtk_ppe_debugfs_foe_show(m, private, false);
++	}
++	m->private = backup;
++
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(mtk_ppe_internal_debugfs_foe_all);
++
++static int
++mtk_ppe_internal_debugfs_foe_bind_show(struct seq_file *m, void *private)
++{
++	struct mtk_eth *eth = m->private;
++	void *backup;
++	int i;
++
++	backup = m->private;
++	for (i = 0; i < eth->soc->ppe_num; i++) {
++		if (!eth->ppe[i])
++			continue;
++
++		m->private = eth->ppe[i];
++		mtk_ppe_debugfs_foe_show(m, private, true);
++	}
++	m->private = backup;
++
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(mtk_ppe_internal_debugfs_foe_bind);
++
++int mtk_ppe_internal_debugfs_init(struct mtk_eth *eth)
++{
++	struct dentry *root;
++
++	root = debugfs_create_dir("mtk_ppe", NULL);
++	if (!root)
++		return -ENOMEM;
++
++	debugfs_create_file("entries", S_IRUGO, root, eth,
++			    &mtk_ppe_internal_debugfs_foe_all_fops);
++	debugfs_create_file("bind", S_IRUGO, root, eth,
++			    &mtk_ppe_internal_debugfs_foe_bind_fops);
++
++	return 0;
++}

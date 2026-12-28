@@ -1,0 +1,326 @@
+---
+[v1] net: ethernet: mtk_ppe: add PPE hash debug mode
+
+Add a hash_mode debugfs file to inspect/select the PPE hash mode. Adapted
+from 6.12's 999-ppe-44 to kernel 7.3's mtk_ppe.c/h/debugfs.c/regs.h on
+top of 999-ppe-02 (internal PPE debugfs). Register access is done directly
+via readl/writel because 7.3's ppe_m32() remains static in mtk_ppe.c.
+Writing a new mode flushes all offloaded flows via nf_flow_table_cleanup(NULL).
+---
+
+From 6.12 999-ppe-44 (PPE hash debug mode)
+---
+--- a/drivers/net/ethernet/mediatek/mtk_ppe.c
++++ b/drivers/net/ethernet/mediatek/mtk_ppe.c
+@@ -150,17 +150,17 @@
+ static void mtk_ppe_cache_enable(struct mtk_ppe *ppe, bool enable)
+ {
+ 	mtk_ppe_cache_clear(ppe);
+ 
+ 	ppe_m32(ppe, MTK_PPE_CACHE_CTL, MTK_PPE_CACHE_CTL_EN,
+ 		enable * MTK_PPE_CACHE_CTL_EN);
+ }
+ 
+-static u32 mtk_ppe_hash_entry(struct mtk_eth *eth, struct mtk_foe_entry *e)
++static u32 mtk_ppe_hash_normal_key(struct mtk_eth *eth, struct mtk_foe_entry *e)
+ {
+ 	u32 hv1, hv2, hv3;
+ 	u32 hash;
+ 
+ 	switch (mtk_get_ib1_pkt_type(eth, e->ib1)) {
+ 		case MTK_PPE_PKT_TYPE_IPV4_ROUTE:
+ 		case MTK_PPE_PKT_TYPE_IPV4_HNAPT:
+ 			hv1 = e->ipv4.orig.ports;
+@@ -185,16 +185,55 @@
+ 			return MTK_PPE_HASH_MASK;
+ 	}
+ 
+ 	hash = (hv1 & hv2) | ((~hv1) & hv3);
+ 	hash = (hash >> 24) | ((hash & 0xffffff) << 8);
+ 	hash ^= hv1 ^ hv2 ^ hv3;
+ 	hash ^= hash >> 16;
+ 	hash <<= (ffs(eth->soc->hash_offset) - 1);
++
++	return hash;
++}
++
++static u32 mtk_ppe_hash_entry(struct mtk_ppe *ppe, struct mtk_foe_entry *e)
++{
++	struct mtk_eth *eth = ppe->eth;
++	bool ipv6 = mtk_get_ib1_pkt_type(eth, e->ib1) >
++		    MTK_PPE_PKT_TYPE_IPV4_DSLITE;
++	u8 mode = ppe->hash_mode;
++	u32 hash;
++
++	switch (mode) {
++	case MTK_PPE_HASH_DBG_NORMAL:
++		hash = mtk_ppe_hash_normal_key(eth, e);
++		break;
++	case MTK_PPE_HASH_DBG_SPORT:
++		hash = ipv6 ? e->ipv6.src_port : e->ipv4.orig.src_port;
++		break;
++	case MTK_PPE_HASH_DBG_DPORT:
++		hash = ipv6 ? e->ipv6.dest_port : e->ipv4.orig.dest_port;
++		break;
++	/* SIP/DIP simple hash is only defined for the matching L3 type. */
++	case MTK_PPE_HASH_DBG_IP4_SIP:
++		hash = ipv6 ? 0 : e->ipv4.orig.src_ip;
++		break;
++	case MTK_PPE_HASH_DBG_IP4_DIP:
++		hash = ipv6 ? 0 : e->ipv4.orig.dest_ip;
++		break;
++	case MTK_PPE_HASH_DBG_IP6_SIP:
++		hash = ipv6 ? e->ipv6.src_ip[3] : 0;
++		break;
++	case MTK_PPE_HASH_DBG_IP6_DIP:
++		hash = ipv6 ? e->ipv6.dest_ip[3] : 0;
++		break;
++	default:
++		return 0;
++	}
++
+ 	hash &= MTK_PPE_ENTRIES - 1;
+ 
+ 	return hash;
+ }
+ 
+ static inline struct mtk_foe_mac_info *
+ mtk_foe_entry_l2(struct mtk_eth *eth, struct mtk_foe_entry *entry)
+ {
+@@ -725,17 +764,17 @@
+ {
+ 	const struct mtk_soc_data *soc = ppe->eth->soc;
+ 	int type = mtk_get_ib1_pkt_type(ppe->eth, entry->data.ib1);
+ 	u32 hash;
+ 
+ 	if (type == MTK_PPE_PKT_TYPE_BRIDGE)
+ 		return mtk_foe_entry_commit_l2(ppe, entry);
+ 
+-	hash = mtk_ppe_hash_entry(ppe->eth, &entry->data);
++	hash = mtk_ppe_hash_entry(ppe, &entry->data);
+ 	entry->hash = 0xffff;
+ 	spin_lock_bh(&ppe_lock);
+ 	hlist_add_head(&entry->list, &ppe->foe_flow[hash / soc->hash_offset]);
+ 	spin_unlock_bh(&ppe_lock);
+ 
+ 	return 0;
+ }
+ 
+@@ -1034,17 +1073,19 @@
+ 	      FIELD_PREP(MTK_PPE_TB_CFG_KEEPALIVE,
+ 			 MTK_PPE_KEEPALIVE_DISABLE) |
+ 	      FIELD_PREP(MTK_PPE_TB_CFG_HASH_MODE, 1) |
+ 	      FIELD_PREP(MTK_PPE_TB_CFG_SCAN_MODE,
+ 			 MTK_PPE_SCAN_MODE_CHECK_AGE) |
+ 	      FIELD_PREP(MTK_PPE_TB_CFG_ENTRY_NUM,
+ 			 MTK_PPE_ENTRIES_SHIFT);
+ 	if (mtk_is_netsys_v2_or_greater(ppe->eth))
+-		val |= MTK_PPE_TB_CFG_INFO_SEL;
++		val |= MTK_PPE_TB_CFG_INFO_SEL |
++		       FIELD_PREP(MTK_PPE_TB_CFG_HASH_DBG,
++				  ppe->hash_mode);
+ 	if (!mtk_is_netsys_v3_or_greater(ppe->eth))
+ 		val |= MTK_PPE_TB_CFG_ENTRY_80B;
+ 	ppe_w32(ppe, MTK_PPE_TB_CFG, val);
+ 
+ 	ppe_w32(ppe, MTK_PPE_IP_PROTO_CHK,
+ 		MTK_PPE_IP_PROTO_CHK_IPV4 | MTK_PPE_IP_PROTO_CHK_IPV6);
+ 
+ 	mtk_ppe_cache_enable(ppe, true);
+--- a/drivers/net/ethernet/mediatek/mtk_ppe.h
++++ b/drivers/net/ethernet/mediatek/mtk_ppe.h
+@@ -327,16 +327,17 @@
+ struct mtk_ppe {
+ 	struct mtk_eth *eth;
+ 	struct device *dev;
+ 	void __iomem *base;
+ 	int index;
+ 	int version;
+ 	char dirname[5];
+ 	bool accounting;
++	u8 hash_mode;
+ 
+ 	void *foe_table;
+ 	dma_addr_t foe_phys;
+ 
+ 	struct mtk_mib_entry *mib_table;
+ 	dma_addr_t mib_phys;
+ 
+ 	u16 foe_check_time[MTK_PPE_ENTRIES];
+--- a/drivers/net/ethernet/mediatek/mtk_ppe_debugfs.c
++++ b/drivers/net/ethernet/mediatek/mtk_ppe_debugfs.c
+@@ -1,17 +1,19 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ /* Copyright (C) 2020 Felix Fietkau <nbd@nbd.name> */
+ 
+ #include <linux/kernel.h>
+ #include <linux/debugfs.h>
+ 
+ #include <net/ipv6.h>
++#include <net/netfilter/nf_flow_table.h>
+ 
+ #include "mtk_eth_soc.h"
++#include "mtk_ppe_regs.h"
+ 
+ struct mtk_flow_addr_info
+ {
+ 	void *src, *dest;
+ 	u16 *src_port, *dest_port;
+ 	bool ipv6;
+ };
+ 
+@@ -233,23 +235,109 @@
+ 		mtk_ppe_debugfs_foe_show(m, private, true);
+ 	}
+ 	m->private = backup;
+ 
+ 	return 0;
+ }
+ DEFINE_SHOW_ATTRIBUTE(mtk_ppe_internal_debugfs_foe_bind);
+ 
++static const char * const mtk_ppe_hash_mode_str[] = {
++	[MTK_PPE_HASH_DBG_NORMAL]   = "Normal",
++	[MTK_PPE_HASH_DBG_SPORT]    = "Source port[15:0]",
++	[MTK_PPE_HASH_DBG_IP4_SIP]  = "IPv4 source IP[15:0]",
++	[MTK_PPE_HASH_DBG_IP6_SIP]  = "IPv6 source IP[15:0]",
++	[MTK_PPE_HASH_DBG_DPORT]    = "Destination port[15:0]",
++	[MTK_PPE_HASH_DBG_IP4_DIP]  = "IPv4 destination IP[15:0]",
++	[MTK_PPE_HASH_DBG_IP6_DIP]  = "IPv6 destination IP[15:0]",
++};
++
++static int
++mtk_ppe_internal_debugfs_show_hash(struct seq_file *m, void *private)
++{
++	struct mtk_eth *eth = m->private;
++	u8 mode = eth->ppe[0] ? eth->ppe[0]->hash_mode : 0;
++	unsigned int i;
++
++	seq_printf(m, "PPE hash mode = %d (%s)\n", mode,
++		   mtk_ppe_hash_mode_str[mode]);
++	seq_puts(m, "[hash mode]\n");
++	for (i = 0; i < ARRAY_SIZE(mtk_ppe_hash_mode_str); i++)
++		seq_printf(m, "\t%u\t%s\n", i, mtk_ppe_hash_mode_str[i]);
++
++	return 0;
++}
++
++static int
++mtk_ppe_internal_debugfs_open_hash(struct inode *inode, struct file *file)
++{
++	return single_open(file, mtk_ppe_internal_debugfs_show_hash,
++			   inode->i_private);
++}
++
++static ssize_t
++mtk_ppe_internal_debugfs_write_hash(struct file *file, const char __user *buffer,
++				    size_t count, loff_t *data)
++{
++	struct seq_file *m = file->private_data;
++	struct mtk_eth *eth = m->private;
++	char buf[8] = {0};
++	u32 cfg, mode;
++	int i;
++
++	if (count >= sizeof(buf) || copy_from_user(buf, buffer, count))
++		return -EFAULT;
++
++	if (kstrtouint(buf, 0, &mode))
++		return -EINVAL;
++
++	if (mode >= MTK_PPE_HASH_DBG_MAX) {
++		pr_err("Invalid hash mode %u\n", mode);
++		mtk_ppe_internal_debugfs_show_hash(m, NULL);
++		return -EINVAL;
++	}
++
++	for (i = 0; i < eth->soc->ppe_num; i++) {
++		if (!eth->ppe[i])
++			continue;
++
++		eth->ppe[i]->hash_mode = mode;
++		cfg = readl(eth->ppe[i]->base + MTK_PPE_TB_CFG);
++		cfg &= ~MTK_PPE_TB_CFG_HASH_DBG;
++		cfg |= FIELD_PREP(MTK_PPE_TB_CFG_HASH_DBG, mode);
++		writel(cfg, eth->ppe[i]->base + MTK_PPE_TB_CFG);
++	}
++
++	/* flush all offloaded flows so they are re-learned under the new mode */
++	nf_flow_table_cleanup(NULL);
++
++	pr_info("PPE hash mode set to %u (%s)\n", mode,
++		mtk_ppe_hash_mode_str[mode]);
++
++	return count;
++}
++
++static const struct file_operations mtk_ppe_internal_debugfs_hash_fops = {
++	.open = mtk_ppe_internal_debugfs_open_hash,
++	.read = seq_read,
++	.write = mtk_ppe_internal_debugfs_write_hash,
++	.llseek = seq_lseek,
++	.release = single_release,
++};
++
+ int mtk_ppe_internal_debugfs_init(struct mtk_eth *eth)
+ {
+ 	struct dentry *root;
+ 
+ 	root = debugfs_create_dir("mtk_ppe", NULL);
+ 	if (!root)
+ 		return -ENOMEM;
+ 
+ 	debugfs_create_file("entries", S_IRUGO, root, eth,
+ 			    &mtk_ppe_internal_debugfs_foe_all_fops);
+ 	debugfs_create_file("bind", S_IRUGO, root, eth,
+ 			    &mtk_ppe_internal_debugfs_foe_bind_fops);
++	if (mtk_is_netsys_v2_or_greater(eth))
++		debugfs_create_file("hash_mode", S_IRUGO, root, eth,
++				    &mtk_ppe_internal_debugfs_hash_fops);
+ 
+ 	return 0;
+ }
+--- a/drivers/net/ethernet/mediatek/mtk_ppe_regs.h
++++ b/drivers/net/ethernet/mediatek/mtk_ppe_regs.h
+@@ -55,30 +55,42 @@
+ #define MTK_PPE_TB_CFG_AGE_TCP			BIT(9)
+ #define MTK_PPE_TB_CFG_AGE_UDP			BIT(10)
+ #define MTK_PPE_TB_CFG_AGE_TCP_FIN		BIT(11)
+ #define MTK_PPE_TB_CFG_KEEPALIVE		GENMASK(13, 12)
+ #define MTK_PPE_TB_CFG_HASH_MODE		GENMASK(15, 14)
+ #define MTK_PPE_TB_CFG_SCAN_MODE		GENMASK(17, 16)
+ #define MTK_PPE_TB_CFG_HASH_DEBUG		GENMASK(19, 18)
+ #define MTK_PPE_TB_CFG_INFO_SEL			BIT(20)
++#define MTK_PPE_TB_CFG_HASH_DBG			GENMASK(23, 21)
+ #define MTK_PPE_TB_TICK_SEL			BIT(24)
+ 
+ #define MTK_PPE_BIND_LMT1			0x230
+ #define MTK_PPE_NTU_KEEPALIVE			GENMASK(23, 16)
+ 
+ #define MTK_PPE_KEEPALIVE			0x234
+ 
+ enum {
+ 	MTK_PPE_SCAN_MODE_DISABLED,
+ 	MTK_PPE_SCAN_MODE_CHECK_AGE,
+ 	MTK_PPE_SCAN_MODE_KEEPALIVE_AGE,
+ };
+ 
+ enum {
++	MTK_PPE_HASH_DBG_NORMAL,
++	MTK_PPE_HASH_DBG_SPORT,		/* source port[15:0] */
++	MTK_PPE_HASH_DBG_IP4_SIP,	/* IPv4 source IP[15:0] */
++	MTK_PPE_HASH_DBG_IP6_SIP,	/* IPv6 source IP[15:0] */
++	MTK_PPE_HASH_DBG_DPORT,		/* destination port[15:0] */
++	MTK_PPE_HASH_DBG_IP4_DIP,	/* IPv4 destination IP[15:0] */
++	MTK_PPE_HASH_DBG_IP6_DIP,	/* IPv6 destination IP[15:0] */
++	MTK_PPE_HASH_DBG_MAX
++};
++
++enum {
+ 	MTK_PPE_KEEPALIVE_DISABLE,
+ 	MTK_PPE_KEEPALIVE_UNICAST_CPU,
+ 	MTK_PPE_KEEPALIVE_DUP_CPU = 3,
+ };
+ 
+ enum {
+ 	MTK_PPE_SEARCH_MISS_ACTION_DROP,
+ 	MTK_PPE_SEARCH_MISS_ACTION_FORWARD = 2,
