@@ -1,0 +1,76 @@
+---
+[v1] netfilter: add flow_offload_teardown_by_tuple() API
+
+Add a helper to tear down offloaded flows matching a 5-tuple, for use by
+PPE / HNAT roaming and flow invalidation paths. Adapted from 6.12's
+999-ppe-07 to kernel 7.3's nf_flow_table_core.c/nf_flow_table.h.
+---
+
+From 6.12 999-ppe-07 (flow_offload_teardown_by_tuple API)
+---
+ include/net/netfilter/nf_flow_table.h | 1 +
+ net/netfilter/nf_flow_table_core.c | 23 +++++++++++++++++++++++
+ 2 files changed, 24 insertions(+)
+
+--- a/include/net/netfilter/nf_flow_table.h
++++ b/include/net/netfilter/nf_flow_table.h
+@@ -348,16 +348,17 @@
+ void nf_flow_table_gc_cleanup(struct nf_flowtable *flowtable,
+ 			      struct net_device *dev);
+ void nf_flow_table_cleanup(struct net_device *dev);
+ 
+ int nf_flow_table_init(struct nf_flowtable *flow_table);
+ void nf_flow_table_free(struct nf_flowtable *flow_table);
+ 
+ void flow_offload_teardown(struct flow_offload *flow);
++void flow_offload_teardown_by_tuple(struct flow_offload_tuple *tuple);
+ 
+ int nf_flow_table_iterate(struct nf_flowtable *flow_table,
+                       void (*iter)(struct nf_flowtable *flowtable,
+                                    struct flow_offload *flow, void *data),
+                       void *data);
+ 
+ void nf_flow_snat_port(const struct flow_offload *flow,
+ 		       struct sk_buff *skb, unsigned int thoff,
+--- a/net/netfilter/nf_flow_table_core.c
++++ b/net/netfilter/nf_flow_table_core.c
+@@ -413,16 +413,39 @@
+ void flow_offload_teardown(struct flow_offload *flow)
+ {
+ 	clear_bit(IPS_OFFLOAD_BIT, &flow->ct->status);
+ 	if (!test_and_set_bit(NF_FLOW_TEARDOWN, &flow->flags))
+ 		flow_offload_fixup_ct(flow);
+ }
+ EXPORT_SYMBOL_GPL(flow_offload_teardown);
+ 
++void flow_offload_teardown_by_tuple(struct flow_offload_tuple *tuple)
++{
++	struct net_device *netdev;
++	struct nf_flowtable *flowtable;
++	struct flow_offload_tuple_rhash *tuplehash;
++	struct flow_offload *flow;
++	int dir;
++
++	list_for_each_entry(flowtable, &flowtables, list) {
++		for_each_netdev(&init_net, netdev) {
++			tuple->iifidx = netdev->ifindex;
++			tuplehash = flow_offload_lookup(flowtable, tuple);
++			if (!tuplehash)
++				continue;
++
++			dir = tuplehash->tuple.dir;
++			flow = container_of(tuplehash, struct flow_offload, tuplehash[dir]);
++			flow_offload_teardown(flow);
++		}
++	};
++}
++EXPORT_SYMBOL_GPL(flow_offload_teardown_by_tuple);
++
+ #if IS_ENABLED(CONFIG_NET_SWITCHDEV)
+ static void nf_flow_table_do_cleanup_mac(struct nf_flowtable *flowtable,
+ 					 struct flow_offload *flow, void *data)
+ {
+ 	const struct flow_offload_tuple *t = &flow->tuplehash[0].tuple;
+ 	struct flow_mac_cleanup_work *cleanup = data;
+ 	int dir;
+ 
