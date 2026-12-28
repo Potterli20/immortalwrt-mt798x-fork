@@ -1,0 +1,30 @@
+[v1] arm64: dts: mediatek: add missing BPI-R4 RTC overlay
+
+filogic.mk's bananapi_bpi-r4-common lists mt7988a-bananapi-bpi-r4-rtc
+in DEVICE_DTS_OVERLAY, but Linux 7.3 does not carry the overlay created
+by 6.12's 189-arm64-dts-mediatek-mt7988a-complete-bpi-r4.patch. The
+&pcf8563 node itself is already present in mt7988a-bananapi-bpi-r4.dtsi;
+add only the 19-line overlay enabling it.
+
+--- /dev/null
++++ b/arch/arm64/boot/dts/mediatek/mt7988a-bananapi-bpi-r4-rtc.dtso
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: (GPL-2.0 OR MIT)
++/*
++ * Copyright (C) 2023
++ * Author: Daniel Golle <daniel@makrotopia.org>
++ */
++
++/dts-v1/;
++/plugin/;
++
++/ {
++	compatible = "bananapi,bpi-r4", "mediatek,mt7988a";
++
++	fragment@0 {
++		target = <&pcf8563>;
++		__overlay__ {
++			status = "okay";
++		};
++	};
++};

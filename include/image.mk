@@ -200,8 +200,14 @@ DTC_WARN_FLAGS := \
   -Wno-unit_address_vs_reg \
   -Wno-avoid_unnecessary_addr_size \
   -Wno-alias_paths \
-  -Wno-graph_child_address \
   -Wno-simple_bus_reg
+# Linux 7.3's dtc removed the graph_child_address check; passing -Wno-
+# for it is a fatal error there.
+ifneq ($(findstring 7.,$(LINUX_VERSION)),)
+  DTC_WARN_FLAGS += -Wno-graph_port -Wno-graph_endpoint
+else
+  DTC_WARN_FLAGS += -Wno-graph_child_address
+endif
 
 DTC_FLAGS += $(DTC_WARN_FLAGS)
 DTCO_FLAGS += $(DTC_WARN_FLAGS)
