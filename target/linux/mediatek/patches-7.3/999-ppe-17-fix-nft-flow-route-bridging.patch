@@ -1,0 +1,33 @@
+[fix] netfilter: nf_flow_table_path: fix nft_flow_route_routing and IPv6 include
+
+999-ppe-15's hunk for nft_flow_route left three duplicated signature lines
+inside nft_flow_route_routing(), which fails to compile, and calls
+ip6_dst_alloc() without including <net/ip6_route.h> when CONFIG_IPV6=y
+(the default with OpenWrt's CONFIG_KERNEL_IPV6=y).
+
+Guard the include with CONFIG_IPV6 and remove the duplicated lines.
+
+--- a/net/netfilter/nf_flow_table_path.c
++++ b/net/netfilter/nf_flow_table_path.c
+@@ -15,6 +15,9 @@
+ #include <linux/netfilter/nf_conntrack_core.h>
+ #include <linux/netfilter/nf_conntrack_extend.h>
+ #include <net/netfilter/nf_flow_table.h>
++#if IS_ENABLED(CONFIG_IPV6)
++#include <net/ip6_route.h>
++#endif
+ #include "../bridge/br_private.h"
+ 
+ static enum flow_offload_xmit_type nft_xmit_type(struct dst_entry *dst)
+@@ -355,11 +358,8 @@
+ 				  struct nf_conn *ct,
+ 				  struct nf_flow_route *route,
+ 				  enum ip_conntrack_dir dir,
+ 				  struct nft_flowtable *ft)
+ {
+-		   struct nf_flow_route *route, enum ip_conntrack_dir dir,
+-		   struct nft_flowtable *ft)
+-{
+ 	struct dst_entry *this_dst = skb_dst(pkt->skb);
+ 	struct dst_entry *other_dst = NULL;
+ 	struct flowi fl;
