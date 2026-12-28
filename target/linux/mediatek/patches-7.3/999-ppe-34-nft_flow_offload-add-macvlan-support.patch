@@ -1,0 +1,42 @@
+---
+[v1] netfilter: add macvlan support to nft_flow_offload
+
+Consume DEV_PATH_MACVLAN in nf_flow_table_path.c:nft_dev_path_info()
+so nftables hardware flow offload resolves the real lower device while
+retaining the macvlan's source MAC and ingress device. Adapted from the
+6.12 tree's 999-ppe-34 to kernel 7.3's nf_flow_table_path.c.
+---
+
+From 6.12 999-ppe-34 (nft macvlan support)
+---
+ net/netfilter/nf_flow_table_path.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+--- a/net/netfilter/nf_flow_table_path.c
++++ b/net/netfilter/nf_flow_table_path.c
+@@ -181,22 +181,24 @@
+ 		info->dev = path->dev;
+ 		switch (path->type) {
+ 		case DEV_PATH_ETHERNET:
+ 		case DEV_PATH_IEEE80211:
+ 		case DEV_PATH_DSA:
+ 		case DEV_PATH_VLAN:
+ 		case DEV_PATH_PPPOE:
+ 		case DEV_PATH_TUN:
++		case DEV_PATH_MACVLAN:
+ 			if (is_zero_ether_addr(info->h_source))
+ 				memcpy(info->h_source, path->dev->dev_addr, ETH_ALEN);
+ 
+ 			if (path->type == DEV_PATH_ETHERNET ||
+ 			    path->type == DEV_PATH_IEEE80211 ||
+-			    path->type == DEV_PATH_DSA)
++			    path->type == DEV_PATH_DSA ||
++			    path->type == DEV_PATH_MACVLAN)
+ 				break;
+ 
+ 			/* DEV_PATH_VLAN, DEV_PATH_PPPOE and DEV_PATH_TUN */
+ 			if (path->type == DEV_PATH_TUN) {
+ 				if (info->num_tuns)
+ 					goto err_out;
+ 
+ 				info->tun.src_v6 = path->tun.src_v6;
