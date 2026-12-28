@@ -1,0 +1,58 @@
+---
+[v1] net: ethernet: mtk_ppe: enable CS0_PIPE and SRH_CACHE_FIRST on NetSys v3+
+
+Enable the CS0 pipe and SRH cache-first PPE features only on NetSys v3
+or greater SoCs. Adapted from the 6.12 tree's 999-ppe-09 to kernel 7.3's
+mtk_ppe.c / mtk_ppe_regs.h.
+---
+
+From 6.12 999-ppe-09 (CS0_PIPE and SRH_CACHE_FIRST)
+---
+ drivers/net/ethernet/mediatek/mtk_ppe.c | 4 ++++
+ drivers/net/ethernet/mediatek/mtk_ppe_regs.h | 2 ++
+ 2 files changed, 6 insertions(+)
+
+--- a/drivers/net/ethernet/mediatek/mtk_ppe.c
++++ b/drivers/net/ethernet/mediatek/mtk_ppe.c
+@@ -1088,16 +1088,20 @@
+ 	      FIELD_PREP(MTK_PPE_BIND_RATE_PREBIND, 1);
+ 	ppe_w32(ppe, MTK_PPE_BIND_RATE, val);
+ 
+ 	/* enable PPE */
+ 	val = MTK_PPE_GLO_CFG_EN |
+ 	      MTK_PPE_GLO_CFG_IP4_L4_CS_DROP |
+ 	      MTK_PPE_GLO_CFG_IP4_CS_DROP |
+ 	      MTK_PPE_GLO_CFG_FLOW_DROP_UPDATE;
++	if (mtk_is_netsys_v3_or_greater(ppe->eth)) {
++		val |= MTK_PPE_GLO_CFG_CS0_PIPE_EN |
++		       MTK_PPE_GLO_CFG_SRH_CACHE_FIRST_EN;
++	}
+ 	ppe_w32(ppe, MTK_PPE_GLO_CFG, val);
+ 
+ 	ppe_w32(ppe, MTK_PPE_DEFAULT_CPU_PORT, 0);
+ 
+ 	if (mtk_is_netsys_v2_or_greater(ppe->eth)) {
+ 		ppe_w32(ppe, MTK_PPE_DEFAULT_CPU_PORT1, 0xcb777);
+ 		ppe_w32(ppe, MTK_PPE_SBW_CTRL, 0x7f);
+ 	}
+--- a/drivers/net/ethernet/mediatek/mtk_ppe_regs.h
++++ b/drivers/net/ethernet/mediatek/mtk_ppe_regs.h
+@@ -13,16 +13,18 @@
+ #define MTK_PPE_GLO_CFG_PPE_BSWAP		BIT(5)
+ #define MTK_PPE_GLO_CFG_PSE_HASH_OFS		BIT(6)
+ #define MTK_PPE_GLO_CFG_MCAST_TB_EN		BIT(7)
+ #define MTK_PPE_GLO_CFG_FLOW_DROP_KA		BIT(8)
+ #define MTK_PPE_GLO_CFG_FLOW_DROP_UPDATE	BIT(9)
+ #define MTK_PPE_GLO_CFG_UDP_LITE_EN		BIT(10)
+ #define MTK_PPE_GLO_CFG_UDP_LEN_DROP		BIT(11)
+ #define MTK_PPE_GLO_CFG_MCAST_ENTRIES		GNEMASK(13, 12)
++#define MTK_PPE_GLO_CFG_CS0_PIPE_EN		BIT(29)
++#define MTK_PPE_GLO_CFG_SRH_CACHE_FIRST_EN	BIT(30)
+ #define MTK_PPE_GLO_CFG_BUSY			BIT(31)
+ 
+ #define MTK_PPE_FLOW_CFG			0x204
+ #define MTK_PPE_MD_TOAP_BYP_CRSN0		BIT(1)
+ #define MTK_PPE_MD_TOAP_BYP_CRSN1		BIT(2)
+ #define MTK_PPE_MD_TOAP_BYP_CRSN2		BIT(3)
+ #define MTK_PPE_FLOW_CFG_IP4_TCP_FRAG		BIT(6)
+ #define MTK_PPE_FLOW_CFG_IP4_UDP_FRAG		BIT(7)
