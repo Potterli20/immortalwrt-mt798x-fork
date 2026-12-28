@@ -1,0 +1,82 @@
+---
+[v1] netfilter: add VLAN passthrough support to nft_flow_offload
+
+Without this patch, ingress VLAN tagged frames arriving on a bridge port
+with VLAN filtering disabled miss the encap information needed for
+hardware flow offload. Adapted from the 6.12 tree's 999-ppe-24 to kernel
+7.3's nf_flow_table_path.c.
+---
+
+From 6.12 999-ppe-24 (nft_flow_offload VLAN passthrough)
+---
+--- a/net/netfilter/nf_flow_table_path.c
++++ b/net/netfilter/nf_flow_table_path.c
+@@ -159,16 +159,40 @@
+ 	u8 num_tuns;
+ 	u8 ingress_vlans;
+ 	u8 h_source[ETH_ALEN];
+ 	u8 h_dest[ETH_ALEN];
+ 	bool needs_gso_segment;
+ 	enum flow_offload_xmit_type xmit_type;
+ };
+ 
++static void nft_fill_vlan_passthrough_info(const struct nft_pktinfo *pkt,
++					   struct nft_forward_info *info)
++{
++	struct net_bridge_port *port;
++
++	if (!skb_vlan_tag_present(pkt->skb))
++		return;
++
++	rcu_read_lock();
++	port = br_port_get_rcu(pkt->skb->dev);
++	/* when bridge vlan enabled, the vlan tag would be handled by the bridge */
++	if (port && !br_opt_get(port->br, BROPT_VLAN_ENABLED)) {
++		if (info->num_encaps >= NF_FLOW_TABLE_ENCAP_MAX) {
++			info->dev = NULL;
++			goto out;
++		}
++		info->encap[info->num_encaps].id = skb_vlan_tag_get_id(pkt->skb);
++		info->encap[info->num_encaps].proto = pkt->skb->vlan_proto;
++		info->num_encaps++;
++	}
++out:
++	rcu_read_unlock();
++}
++
+ static bool nft_flowtable_find_dev(const struct net_device *dev,
+ 				   struct nft_flowtable *ft);
+ 
+ static int nft_dev_path_info(struct net_device_path_stack *stack,
+ 			     struct nft_forward_info *info,
+ 			     unsigned char *ha, struct nft_flowtable *ft)
+ {
+ 	const struct net_device_path *path;
+@@ -318,19 +342,25 @@
+ 		} else {
+ 			memcpy(ha, eth->h_dest, ETH_ALEN);
+ 			memcpy(info.h_source, eth->h_source, ETH_ALEN);
+ 		}
+ 
+ 		nft_br_vlan_dev_fill_forward_path(pkt, &ctx);
+ 	}
+ 
+-	if (nft_dev_fill_forward_path(dst, ct, dir, ha, pkt->ethertype, &stack) < 0 ||
+-	    nft_dev_path_info(&stack, &info, ha, ft) < 0)
++	if (nft_dev_fill_forward_path(dst, ct, dir, ha, pkt->ethertype, &stack) >= 0) {
++		/* Add VLAN pass through info if needed */
++		nft_fill_vlan_passthrough_info(pkt, &info);
++
++		if (nft_dev_path_info(&stack, &info, ha, ft) < 0)
++			return -ENOENT;
++	} else {
+ 		return -ENOENT;
++	}
+ 
+ 	route->tuple[!dir].in.ifindex = info.dev->ifindex;
+ 	route->tuple[dir].out.ifindex = info.dev->ifindex;
+ 
+ 	for (i = 0; i < info.num_encaps; i++) {
+ 		route->tuple[!dir].in.encap[i].id = info.encap[i].id;
+ 		route->tuple[!dir].in.encap[i].proto = info.encap[i].proto;
+ 	}
