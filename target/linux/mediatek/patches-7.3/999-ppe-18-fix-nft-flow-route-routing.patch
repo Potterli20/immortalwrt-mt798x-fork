@@ -1,0 +1,18 @@
+[fix] netfilter: nf_flow_table_path: remove duplicated signature lines
+
+999-ppe-15's hunk for nft_flow_route left three duplicated, 2-tab
+indented signature lines inside nft_flow_route_routing(), which fails
+to compile with 'route redeclared as different kind of symbol'.
+
+--- a/net/netfilter/nf_flow_table_path.c
++++ b/net/netfilter/nf_flow_table_path.c
+@@ -361,9 +361,6 @@
+ 				  enum ip_conntrack_dir dir,
+ 				  struct nft_flowtable *ft)
+ {
+-		   struct nf_flow_route *route, enum ip_conntrack_dir dir,
+-		   struct nft_flowtable *ft)
+-{
+ 	struct dst_entry *this_dst = skb_dst(pkt->skb);
+ 	struct dst_entry *other_dst = NULL;
+ 	struct flowi fl;

@@ -1,0 +1,19 @@
+[fix] netfilter: nf_flow_table_path: include ip6_route.h for ip6_dst_alloc
+
+999-ppe-15's nft_flow_route_bridging() calls ip6_dst_alloc() when
+CONFIG_IPV6=y (the default with OpenWrt's CONFIG_KERNEL_IPV6=y), but
+net/netfilter/nf_flow_table_path.c does not include <net/ip6_route.h>.
+Guard the include with CONFIG_IPV6.
+
+--- a/net/netfilter/nf_flow_table_path.c
++++ b/net/netfilter/nf_flow_table_path.c
+@@ -15,6 +15,9 @@
+ #include <net/netfilter/nf_conntrack_core.h>
+ #include <net/netfilter/nf_conntrack_extend.h>
+ #include <net/netfilter/nf_flow_table.h>
++#if IS_ENABLED(CONFIG_IPV6)
++#include <net/ip6_route.h>
++#endif
+ #include "../bridge/br_private.h"
+ 
+ static enum flow_offload_xmit_type nft_xmit_type(struct dst_entry *dst)
