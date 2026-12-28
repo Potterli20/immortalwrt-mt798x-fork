@@ -45,7 +45,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  obj-$(CONFIG_NETFILTER_XT_TARGET_LED) += xt_LED.o
 --- /dev/null
 +++ b/net/netfilter/xt_FLOWOFFLOAD.c
-@@ -0,0 +1,703 @@
+@@ -0,0 +1,713 @@
 +/*
 + * Copyright (C) 2018-2021 Felix Fietkau <nbd@nbd.name>
 + *
@@ -56,6 +56,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
 +#include <linux/module.h>
 +#include <linux/init.h>
 +#include <linux/netfilter.h>
++#include <linux/netfilter/x_tables.h>
 +#include <linux/netfilter/xt_FLOWOFFLOAD.h>
 +#include <linux/if_vlan.h>
 +#include <net/ip.h>
@@ -431,7 +432,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
 +		return -1;
 +
 +out:
-+	return dev_fill_forward_path(dev, ha, stack);
++	return 0;
 +}
 +
 +static void nf_dev_forward_path(struct nf_flow_route *route,
@@ -441,12 +442,21 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
 +{
 +	const struct dst_entry *dst = route->tuple[dir].dst;
 +	struct net_device_path_stack stack;
++	struct net_device_path_ctx ctx = {};
 +	struct nf_forward_info info = {};
 +	unsigned char ha[ETH_ALEN];
-+	int i;
++	int i, err;
 +
-+	if (nf_dev_fill_forward_path(route, dst, ct, dir, ha, &stack) >= 0)
++	err = nf_dev_fill_forward_path(route, dst, ct, dir, ha, &stack);
++	if (err >= 0) {
++		ctx.dev = dst->dev;
++		ether_addr_copy(ctx.daddr, ha);
++		err = dev_fill_forward_path(&ctx, &stack);
++	}
++	if (err >= 0) {
 +		nf_dev_path_info(&stack, &info, ha);
++		dev_fill_forward_path_release(&stack);
++	}
 +
 +	devs[!dir] = (struct net_device *)info.indev;
 +	if (!info.indev)
