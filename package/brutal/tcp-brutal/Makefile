@@ -2,12 +2,12 @@ include $(TOPDIR)/rules.mk
 include $(INCLUDE_DIR)/kernel.mk
 
 PKG_NAME:=tcp-brutal
-PKG_VERSION:=2.0.0
-PKG_RELEASE:=2
+PKG_VERSION:=2.0.2
+PKG_RELEASE:=1
 
 PKG_SOURCE:=tcp-brutal-$(PKG_VERSION).tar.gz
-PKG_SOURCE_URL:=https://codeload.github.com/apernet/tcp-brutal/tar.gz/v$(PKG_VERSION)?
-PKG_HASH:=10d2906364e081ef5e09da9048363ca7c8cf83c5b21688e166a77c39302f7f1b
+PKG_SOURCE_URL:=https://codeload.github.com/HyNetworks/tcp-brutal/tar.gz/v$(PKG_VERSION)?
+PKG_HASH:=f9742160f60904de5a984a0246f729f160ba1da8a1bc528bdf2ff1d41f34d639
 PKG_LICENSE:=GPL-3.0
 PKG_LICENSE_FILES:=LICENSE
 PKG_MAINTAINER:=Potterli20 <Potterli20@users.noreply.github.com>
@@ -19,8 +19,8 @@ define KernelPackage/brutal
 	SECTION:=kernel
 	SUBMENU:=Network Support
 	TITLE:=TCP Brutal Kernel module
-	URL:=https://github.com/apernet/tcp-brutal
-	DEPENDS:=@(LINUX_5_10||LINUX_5_15||LINUX_6_1||LINUX_6_6||LINUX_6_12)
+	URL:=https://github.com/HyNetworks/tcp-brutal
+	DEPENDS:=@(LINUX_5_10||LINUX_5_15||LINUX_6_1||LINUX_6_6||LINUX_6_12||LINUX_7_3)
 	FILES:=$(PKG_BUILD_DIR)/brutal.$(LINUX_KMOD_SUFFIX)
 	AUTOLOAD:=$(call AutoLoad,30,brutal)
 endef

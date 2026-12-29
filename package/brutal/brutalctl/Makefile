@@ -1,13 +1,13 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=brutalctl
-PKG_VERSION:=2.0.0
+PKG_VERSION:=2.0.2
 PKG_RELEASE:=1
 
 # Shares the download cache with the kmod-brutal package (same source tarball)
 PKG_SOURCE:=tcp-brutal-$(PKG_VERSION).tar.gz
-PKG_SOURCE_URL:=https://codeload.github.com/apernet/tcp-brutal/tar.gz/v$(PKG_VERSION)?
-PKG_HASH:=10d2906364e081ef5e09da9048363ca7c8cf83c5b21688e166a77c39302f7f1b
+PKG_SOURCE_URL:=https://codeload.github.com/HyNetworks/tcp-brutal/tar.gz/v$(PKG_VERSION)?
+PKG_HASH:=f9742160f60904de5a984a0246f729f160ba1da8a1bc528bdf2ff1d41f34d639
 PKG_LICENSE:=GPL-3.0
 PKG_LICENSE_FILES:=LICENSE
 PKG_MAINTAINER:=Potterli20 <Potterli20@users.noreply.github.com>
@@ -21,7 +21,7 @@ define Package/brutalctl
 	SECTION:=net
 	CATEGORY:=Network
 	TITLE:=CLI to manage TCP Brutal destination rules
-	URL:=https://github.com/apernet/tcp-brutal
+	URL:=https://github.com/HyNetworks/tcp-brutal
 	DEPENDS:=+kmod-brutal +ip-full
 endef
 
