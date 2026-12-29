@@ -149,12 +149,13 @@ From 6.12 999-ppe-44 (PPE hash debug mode)
  	u16 foe_check_time[MTK_PPE_ENTRIES];
 --- a/drivers/net/ethernet/mediatek/mtk_ppe_debugfs.c
 +++ b/drivers/net/ethernet/mediatek/mtk_ppe_debugfs.c
-@@ -1,17 +1,19 @@
+@@ -1,17 +1,20 @@
  // SPDX-License-Identifier: GPL-2.0-only
  /* Copyright (C) 2020 Felix Fietkau <nbd@nbd.name> */
  
  #include <linux/kernel.h>
  #include <linux/debugfs.h>
++#include <linux/module.h>
  
  #include <net/ipv6.h>
 +#include <net/netfilter/nf_flow_table.h>
@@ -169,7 +170,7 @@ From 6.12 999-ppe-44 (PPE hash debug mode)
  	bool ipv6;
  };
  
-@@ -233,23 +235,109 @@
+@@ -233,23 +235,120 @@
  		mtk_ppe_debugfs_foe_show(m, private, true);
  	}
  	m->private = backup;
@@ -244,8 +245,19 @@ From 6.12 999-ppe-44 (PPE hash debug mode)
 +		writel(cfg, eth->ppe[i]->base + MTK_PPE_TB_CFG);
 +	}
 +
-+	/* flush all offloaded flows so they are re-learned under the new mode */
-+	nf_flow_table_cleanup(NULL);
++	/* flush all offloaded flows so they are re-learned under the new mode;
++	 * nf_flow_table_cleanup is exported by the loadable nf_flow_table module
++	 * on 7.3, so resolve it lazily instead of taking a hard vmlinux dependency.
++	 */
++	{
++		void (*cleanup)(struct net_device *dev);
++
++		cleanup = symbol_get(nf_flow_table_cleanup);
++		if (cleanup) {
++			cleanup(NULL);
++			symbol_put(nf_flow_table_cleanup);
++		}
++	}
 +
 +	pr_info("PPE hash mode set to %u (%s)\n", mode,
 +		mtk_ppe_hash_mode_str[mode]);
@@ -279,6 +291,7 @@ From 6.12 999-ppe-44 (PPE hash debug mode)
  
  	return 0;
  }
+ 
 --- a/drivers/net/ethernet/mediatek/mtk_ppe_regs.h
 +++ b/drivers/net/ethernet/mediatek/mtk_ppe_regs.h
 @@ -55,30 +55,42 @@
