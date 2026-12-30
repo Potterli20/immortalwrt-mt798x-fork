@@ -189,7 +189,7 @@ index 2186821..0ff86a7 100644
  static void mt7988_shutdown(struct platform_device *pdev)
 --- /dev/null
 +++ b/drivers/net/dsa/mt7530_nl.c
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,313 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Copyright (c) 2018 MediaTek Inc.
@@ -495,12 +495,14 @@ index 2186821..0ff86a7 100644
 +
 +	return 0;
 +}
++EXPORT_SYMBOL_GPL(mt7530_nl_init);
 +
 +void mt7530_nl_exit()
 +{
 +	sw_priv = NULL;
 +	genl_unregister_family(&mt7530_nl_family);
 +}
++EXPORT_SYMBOL_GPL(mt7530_nl_exit);
 --- /dev/null
 +++ b/drivers/net/dsa/mt7530_nl.h
 @@ -0,0 +1,49 @@
