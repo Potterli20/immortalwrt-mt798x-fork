@@ -1,11 +1,12 @@
 ---
-[v1] net: dsa: mt7530: add generic netlink interface for userspace
+[v2] net: dsa: mt7530: add generic netlink interface for userspace
 switch tool
 
 Add generic netlink interface to support userspace applications to
 access MT753x switch registers and PHY registers through netlink
 sockets.
 ---
+v2: add EXPORT_SYMBOL_GPL for mt7530_nl_init() and mt7530_nl_exit()
 v1: add generic netlink interface for userspace switch tool
 ---
 
@@ -199,7 +200,7 @@ new file mode 100644
 index 0000000..63e49d7
 --- /dev/null
 +++ b/drivers/net/dsa/mt7530_nl.c
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,313 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Copyright (c) 2018 MediaTek Inc.
@@ -505,12 +506,14 @@ index 0000000..63e49d7
 +
 +	return 0;
 +}
++EXPORT_SYMBOL_GPL(mt7530_nl_init);
 +
 +void mt7530_nl_exit()
 +{
 +	sw_priv = NULL;
 +	genl_unregister_family(&mt7530_nl_family);
 +}
++EXPORT_SYMBOL_GPL(mt7530_nl_exit);
 diff --git a/drivers/net/dsa/mt7530_nl.h b/drivers/net/dsa/mt7530_nl.h
 new file mode 100644
 index 0000000..1093e83
