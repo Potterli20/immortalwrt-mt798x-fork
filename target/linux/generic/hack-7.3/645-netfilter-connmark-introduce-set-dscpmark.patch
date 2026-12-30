@@ -109,6 +109,16 @@ Signed-off-by: Kevin Darbyshire-Bryant <ldir@darbyshire-bryant.me.uk>
  	__u8 invert;
 --- a/net/netfilter/xt_connmark.c
 +++ b/net/netfilter/xt_connmark.c
+@@ -9,6 +9,9 @@
+  *	Jan Engelhardt <jengelh@medozas.de>
+  */
+ 
++#include <linux/ip.h>
++#include <linux/ipv6.h>
++#include <net/dsfield.h>
+ #include <linux/module.h>
+ #include <linux/skbuff.h>
+ #include <net/netfilter/nf_conntrack.h>
 @@ -24,13 +24,13 @@ MODULE_ALIAS("ipt_connmark");
  MODULE_ALIAS("ip6t_connmark");
  

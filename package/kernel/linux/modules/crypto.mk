@@ -80,7 +80,7 @@ $(eval $(call KernelPackage,crypto-authenc))
 
 define KernelPackage/crypto-blake2b
   TITLE:=Support for BLAKE2b cryptographic hash function (RFC 7693)
-  DEPENDS:=+kmod-crypto-hash
+  DEPENDS:=+kmod-crypto-hash +kmod-crypto-lib-blake2b
   KCONFIG:=CONFIG_CRYPTO_BLAKE2B
   FILES:=$(LINUX_DIR)/crypto/blake2b.ko
   AUTOLOAD:=$(call AutoLoad,09,blake2b)
@@ -628,9 +628,10 @@ define KernelPackage/crypto-lib-curve25519
   TITLE:=Curve25519 scalar multiplication library
   KCONFIG:=CONFIG_CRYPTO_LIB_CURVE25519
   HIDDEN:=1
-  FILES:= \
-	$(LINUX_DIR)/lib/crypto/libcurve25519.ko \
-	$(LINUX_DIR)/lib/crypto/libcurve25519-generic.ko
+  FILES:=$(LINUX_DIR)/lib/crypto/libcurve25519.ko
+  ifeq ($(CONFIG_LINUX_7_3),)
+    FILES+=$(LINUX_DIR)/lib/crypto/libcurve25519-generic.ko
+  endif
   $(call AddDepends/crypto,+kmod-crypto-kpp)
 endef
 
@@ -657,6 +658,18 @@ ifdef KernelPackage/crypto-lib-curve25519/$(ARCH)
 endif
 
 $(eval $(call KernelPackage,crypto-lib-curve25519))
+
+
+define KernelPackage/crypto-lib-blake2b
+  TITLE:=BLAKE2b library interface
+  KCONFIG:=CONFIG_CRYPTO_LIB_BLAKE2B
+  HIDDEN:=1
+  FILES:=$(LINUX_DIR)/lib/crypto/libblake2b.ko
+  AUTOLOAD:=$(call AutoProbe,libblake2b)
+  $(call AddDepends/crypto,+kmod-crypto-hash)
+endef
+
+$(eval $(call KernelPackage,crypto-lib-blake2b))
 
 
 define KernelPackage/crypto-lib-poly1305

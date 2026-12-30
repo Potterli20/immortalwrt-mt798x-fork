@@ -8,7 +8,7 @@
  
  #include <linux/uaccess.h>
  
-@@ -149,6 +150,26 @@ static struct rtable *pptp_route_output(
+@@ -149,6 +150,25 @@ static struct rtable *pptp_route_output(
  	return ip_route_output_flow(net, fl4, sk);
  }
  
@@ -17,12 +17,11 @@
 +				   struct flow_offload_hw_path *path)
 +{
 +	struct sock *sk = (struct sock *)chan->private;
-+	struct pppox_sock *po = pppox_sk(sk);
 +
 +	if (path->flags & BIT(DEV_PATH_TNL))
 +		return -EEXIST;
 +
-+	if (sk_pppox(po)->sk_state & PPPOX_DEAD)
++	if (sk->sk_state & PPPOX_DEAD)
 +		return -EINVAL;
 +
 +	path->flags |= BIT(DEV_PATH_TNL);

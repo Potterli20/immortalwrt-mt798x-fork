@@ -70,16 +70,16 @@ index 534bbc0..921a679 100644
  int ip6_tnl_encap_add_ops(const struct ip6_tnl_encap_ops *ops,
  			  unsigned int num)
  {
-@@ -1860,6 +1881,9 @@
- 	struct flowi6 fl6;
- 	int err;
- 
+@@ -1889,6 +1910,9 @@
+ 	.ndo_get_stats64 = dev_get_tstats64,
+ 	.ndo_get_iflink = ip6_tnl_get_iflink,
+ 	.ndo_fill_forward_path = ip6_tnl_fill_forward_path,
 +#if IS_ENABLED(CONFIG_NF_FLOW_TABLE)
 +	.ndo_flow_offload_check = ipip6_dev_flow_offload_check,
 +#endif
- 	if (ctx->ether_type != cpu_to_be16(ETH_P_IPV6))
- 		return -EOPNOTSUPP;
+ };
  
+ #define IPXIPX_FEATURES (NETIF_F_SG |		\
 --- a/net/ipv6/sit.c
 +++ b/net/ipv6/sit.c
 @@ -55,6 +55,11 @@
