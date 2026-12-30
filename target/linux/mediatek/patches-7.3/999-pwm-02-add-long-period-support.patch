@@ -69,7 +69,7 @@ v1: Initial long period support with clksel mechanism.
  	cnt_period -= 1;
  
 -	dev_dbg(&chip->dev, "pwm#%u: %lld/%lld @%lu -> ENABLE: %x, CON: %x, PERIOD: %llx, DUTY: %llx\n",
-+	dev_dbg(&chip->dev, "pwm#%u: %lld/%lld @%lu -> ENABLE: %x, CON: %x, CLKDIV: %u, CLKSEL: %u, PERIOD: %llx, DUTY: %llx\n",
++	dev_dbg(&chip->dev, "pwm#%u: %lld/%lld @%lu -> ENABLE: %x, CON: %lx, CLKDIV: %u, CLKSEL: %u, PERIOD: %llx, DUTY: %llx\n",
  		pwm->hwpwm, wf->duty_length_ns, wf->period_length_ns, clk_rate,
 -		enable, clkdiv, cnt_period, cnt_duty);
 +		enable, clkdiv | (clksel ? PWMCON_CLKSEL : 0), clkdiv, clksel,
