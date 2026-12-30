@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+/* atm_tcp.h - Driver-specific declarations of the ATMTCP driver */
+
+/* Written 1997-2000 by Werner Almesberger, EPFL LRC/ICA */
+
+#ifndef _UAPILINUX_ATM_TCP_H
+#define _UAPILINUX_ATM_TCP_H
+
+#include <linux/atmapi.h>
+#include <linux/atm.h>
+#include <linux/atmioc.h>
+#include <linux/types.h>
+
+/*
+ * All values in struct atmtcp_hdr are in network byte order
+ */
+
+struct atmtcp_hdr {
+	__u16	vpi;
+	__u16	vci;
+	__u32	length;
+};
+
+/*
+ * All values in struct atmtcp_command are in host byte order
+ */
+
+#define ATMTCP_HDR_MAGIC	(~0)
+#define ATMTCP_CTRL_OPEN	1
+#define ATMTCP_CTRL_CLOSE	2
+
+struct atmtcp_control {
+	struct atmtcp_hdr hdr;
+	int type;
+	atm_kptr_t vcc;
+	struct sockaddr_atmpvc addr;
+	struct atm_qos	qos;
+	int result;
+} __ATM_API_ALIGN;
+
+#define SIOCSIFATMTCP	_IO('a',ATMIOC_ITF)
+#define ATMTCP_CREATE	_IO('a',ATMIOC_ITF+14)
+#define ATMTCP_REMOVE	_IO('a',ATMIOC_ITF+15)
+
+#endif /* _UAPILINUX_ATM_TCP_H */

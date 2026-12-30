@@ -110,6 +110,12 @@ $(foreach t,$(ATM_DEBUG_TOOLS),$(eval $(call GenAtmPlugin,atm-$(t),$(t))))
 # they are; verified to leave header resolution and the preprocessed token
 # stream byte-identical.
 TARGET_CFLAGS += -isystem $(LINUX_DIR)/user_headers/include
+# Linux 7.3 dropped legacy ATM uapi headers (atmsvc.h, atm_tcp.h, ...) when
+# CONFIG_ATM is off; linux-atm's tools include them unconditionally. Provide
+# the user-space compat headers from files/atmsvc-compat only for those names.
+ifeq ($(CONFIG_LINUX_7_3),y)
+  TARGET_CFLAGS += -I$(CURDIR)/files/atmsvc-compat
+endif
 
 define Build/Prepare
 	$(call Build/Prepare/Default)
